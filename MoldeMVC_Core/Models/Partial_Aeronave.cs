@@ -8,16 +8,48 @@ namespace MoldeMVC_Core.Models
     public partial class Aeronave
     {
         // Regla de negocio: el plano debe coincidir con la capacidad.
+
         public bool DistribucionAsientosValida()
         {
-            if (Modelo == null || Asientos == null || Modelo.CapacidadAsientos <= 0)
+            if (Modelo == null || Asientos == null)
                 return false;
 
-            return Asientos.Count == Modelo.CapacidadAsientos
-                && Asientos.All(a => a.NumeroAsiento > 0 && !string.IsNullOrWhiteSpace(a.Codigo))
-                && Asientos.Select(a => a.NumeroAsiento).Distinct().Count() == Asientos.Count
-                && Asientos.Select(a => a.Codigo.Trim().ToUpperInvariant()).Distinct().Count() == Asientos.Count;
+            // Capacidad máxima del modelo
+            if (Modelo.CapacidadAsientos < 1 ||
+                Modelo.CapacidadAsientos > 7)
+                return false;
+
+            // Máximo 7 asientos
+            if (Asientos.Count > 7 ||
+                Asientos.Count > Modelo.CapacidadAsientos)
+                return false;
+
+            // Validar información de cada asiento
+            if (Asientos.Any(a =>
+                a == null ||
+                a.NumeroAsiento < 1 ||
+                a.NumeroAsiento > 7 ||
+                a.Fila < 1 ||
+                a.Fila > 4 ||
+                string.IsNullOrWhiteSpace(a.Codigo) ||
+                string.IsNullOrWhiteSpace(a.Lado) ||
+                string.IsNullOrWhiteSpace(a.Ubicacion)))
+                return false;
+
+            // No permitir números repetidos
+            if (Asientos.Select(a => a.NumeroAsiento)
+                .Distinct().Count() != Asientos.Count)
+                return false;
+
+            // No permitir códigos repetidos
+            if (Asientos.Select(a =>
+                a.Codigo.Trim().ToUpperInvariant())
+                .Distinct().Count() != Asientos.Count)
+                return false;
+
+            return true;
         }
+
     }
 
     // DataAnnotations para la misma entidad, sin ViewModels.
