@@ -1,87 +1,11 @@
 @model MoldeMVC_Core.Models.Aeropuerto
-
 @{
-    ViewData["Title"] = "Detalles del aeropuerto";
-
-    bool puedeAdministrar =
-        User.IsInRole("Superusuario") ||
-        User.IsInRole("Administrador");
+    ViewData["Title"] = "Detalle del aeropuerto"; bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
 }
-
-<div class="container mt-4">
-
-    <div class="card shadow-sm">
-
-        <div class="card-header bg-info text-white">
-            <h4 class="mb-0">Detalles del Aeropuerto</h4>
-        </div>
-
-        <div class="card-body p-3">
-
-            <dl class="row">
-
-                <dt class="col-sm-4">
-                    @Html.DisplayNameFor(model => model.IdSql)
-                </dt>
-                <dd class="col-sm-8">
-                    @Model.IdSql
-                </dd>
-
-                <dt class="col-sm-4">
-                    @Html.DisplayNameFor(model => model.CodigoIATA)
-                </dt>
-                <dd class="col-sm-8">
-                    @Model.CodigoIATA
-                </dd>
-
-                <dt class="col-sm-4">
-                    @Html.DisplayNameFor(model => model.Nombre)
-                </dt>
-                <dd class="col-sm-8">
-                    @Model.Nombre
-                </dd>
-
-                <dt class="col-sm-4">
-                    @Html.DisplayNameFor(model => model.Localidad)
-                </dt>
-                <dd class="col-sm-8">
-                    @Model.Localidad
-                </dd>
-
-                <dt class="col-sm-4">
-                    @Html.DisplayNameFor(model => model.Activo)
-                </dt>
-                <dd class="col-sm-8">
-                    @if (Model.Activo)
-                    {
-                        <span class="badge bg-success">Activo</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-secondary">Inactivo</span>
-                    }
-                </dd>
-
-            </dl>
-
-            <div class="d-flex gap-2">
-
-                @if (puedeAdministrar)
-                {
-                    <a asp-action="Edit"
-                       asp-route-id="@Model.Id.ToString()"
-                       class="btn btn-warning">
-                        Editar
-                    </a>
-                }
-
-                <a asp-action="Index" class="btn btn-secondary">
-                    Volver al listado
-                </a>
-
-            </div>
-
-        </div>
-    </div>
-
-</div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page"><div class="av-heading"><h1>@Model.Nombre</h1><p>Ficha del aeropuerto · @Model.CodigoIATA</p></div><div class="av-card"><div class="av-card-head">Información general</div><div class="av-card-body"><div class="row g-4"><div class="col-md-4"><div class="av-detail-label">Código IATA</div><div class="av-detail-value"><span class="av-pill">@Model.CodigoIATA</span></div></div><div class="col-md-8"><div class="av-detail-label">Nombre</div><div class="av-detail-value">@Model.Nombre</div></div><div class="col-md-8"><div class="av-detail-label">Ciudad o localidad</div><div class="av-detail-value">@Model.Localidad</div></div><div class="col-md-4"><div class="av-detail-label">Estado</div><div class="av-detail-value"><span class="av-pill @(Model.Activo ? "av-pill-ok" : "av-pill-off")">@(Model.Activo ? "Activo" : "Inactivo")</span></div></div></div><div class="d-flex gap-2 mt-4">@if (admin) {
+    <a asp-action="Edit" asp-route-id="@Model.Id" class="av-btn-primary text-decoration-none">Editar</a>
+}
+<a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a></div></div></div></div>

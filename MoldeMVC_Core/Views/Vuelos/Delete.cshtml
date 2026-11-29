@@ -1,3 +1,8 @@
 @model MoldeMVC_Core.Models.Vuelo
-@{ ViewData["Title"] = "Eliminar Vuelos"; }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@("Vuelo #" + Model.IdSql + " - " + Model.Ruta.Origen.CodigoIATA + " → " + Model.Ruta.Destino.CodigoIATA)</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+@{
+    ViewData["Title"] = "Eliminar vuelo";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page"><div class="av-heading"><h1>Eliminar vuelo</h1><p>Confirma la eliminación de la programación.</p></div><div class="av-card"><div class="av-card-body"><div class="alert alert-warning">No se podrá eliminar un vuelo que tenga asignaciones o que forme parte de un itinerario.</div><h4>@Model.Ruta?.Origen?.CodigoIATA → @Model.Ruta?.Destino?.CodigoIATA</h4><p class="text-muted">@Model.FechaOperacion.ToString("dd/MM/yyyy") · @Model.Frecuencia?.HoraSalida – @Model.Frecuencia?.HoraLlegada</p><form asp-action="Delete" asp-route-id="@Model.Id" method="post"><div class="d-flex gap-2 mt-4"><button class="av-btn-danger" type="submit">Confirmar eliminación</button><a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a></div></form></div></div></div>

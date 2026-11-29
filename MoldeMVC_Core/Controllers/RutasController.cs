@@ -1,8 +1,8 @@
-
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
-using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
 using MoldeMVC_Core.Models;
@@ -14,295 +14,403 @@ namespace MoldeMVC_Core.Controllers
     {
         private readonly MongoDbContext _context;
 
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
         public RutasController(MongoDbContext context)
         {
             _context = context;
         }
 
-        // =====================================================
-        // SERIALIZAR Y LEER FRECUENCIAS
-        // =====================================================
+        // =========================================================
+        // PREPARAR DATOS PARA CREATE Y EDIT
+        // =========================================================
 
-        private static string ListaJson<T>(IEnumerable<T> lista)
+        private async Task PrepararFormularioAsync(
+            Ruta modelo,
+            string? frecuenciasJson = null,
+            string? origenId = null,
+            string? destinoId = null,
+            IEnumerable<int>? frecuenciasProtegidas = null)
         {
-            var array = new BsonArray();
+            ViewBag.Aeropuertos = await _context.Aeropuertos
+                .Find(_ => true)
+                .SortBy(x => x.CodigoIATA)
+                .ToListAsync();
 
-            foreach (var elemento in lista)
-                array.Add(elemento.ToBsonDocument());
+            ViewBag.OrigenSeleccionado = origenId
+                ?? (modelo.Origen.AeropuertoId == ObjectId.Empty
+                    ? ""
+                    : modelo.Origen.AeropuertoId.ToString());
 
-            return array.ToJson(
-                new MongoDB.Bson.IO.JsonWriterSettings
-                {
-                    Indent = true
-                });
+            ViewBag.DestinoSeleccionado = destinoId
+                ?? (modelo.Destino.AeropuertoId == ObjectId.Empty
+                    ? ""
+                    : modelo.Destino.AeropuertoId.ToString());
+
+            ViewBag.FrecuenciasJson = frecuenciasJson
+                ?? JsonSerializer.Serialize(modelo.Frecuencias ?? new List<FrecuenciaRuta>());
+
+            ViewBag.FrecuenciasProtegidasJson =
+                JsonSerializer.Serialize(frecuenciasProtegidas ?? Enumerable.Empty<int>());
         }
 
-        private static List<T> LeerLista<T>(string? json)
+        // =========================================================
+        // LEER Y VALIDAR JSON DE FRECUENCIAS
+        // FrecuenciaRuta se reutiliza desde Models/Subdocumentos.cs.
+        // No se crea otra clase ni otra colección.
+        // =========================================================
+
+        private List<FrecuenciaRuta> LeerFrecuencias(string? json)
         {
             if (string.IsNullOrWhiteSpace(json))
-                return new List<T>();
-
-            return BsonSerializer.Deserialize<List<T>>(json);
-        }
-
-        private void Preparar(Ruta modelo, string? json = null)
-        {
-            ViewBag.FrecuenciasJson =
-                json ?? ListaJson(modelo.Frecuencias);
-        }
-
-        // =====================================================
-        // VALIDAR Y ASIGNAR AEROPUERTOS
-        // =====================================================
-
-        private async Task<bool> AsignarAeropuertosAsync(
-            Ruta modelo,
-            string? origenAeropuertoId,
-            string? destinoAeropuertoId)
-        {
-            bool correcto = true;
-
-            modelo.Origen ??= new AeropuertoEmbebido();
-            modelo.Destino ??= new AeropuertoEmbebido();
-
-            // ---------------------------------------------
-            // AEROPUERTO DE ORIGEN
-            // ---------------------------------------------
-
-            if (!ObjectId.TryParse(
-                origenAeropuertoId, out var origenId))
-            {
-                ModelState.AddModelError(
-                    "origenAeropuertoId",
-                    "Seleccione un aeropuerto de origen.");
-
-                correcto = false;
-            }
-            else
-            {
-                var origen = await _context.Aeropuertos
-                    .Find(x => x.Id == origenId)
-                    .FirstOrDefaultAsync();
-
-                if (origen == null)
-                {
-                    ModelState.AddModelError(
-                        "origenAeropuertoId",
-                        "El aeropuerto de origen no existe.");
-
-                    correcto = false;
-                }
-                else if (!origen.Activo)
-                {
-                    ModelState.AddModelError(
-                        "origenAeropuertoId",
-                        "El aeropuerto de origen está inactivo.");
-
-                    correcto = false;
-                }
-                else
-                {
-                    modelo.Origen = new AeropuertoEmbebido
-                    {
-                        AeropuertoId = origen.Id,
-                        CodigoIATA = origen.CodigoIATA,
-                        Nombre = origen.Nombre,
-                        Localidad = origen.Localidad
-                    };
-                }
-            }
-
-            // ---------------------------------------------
-            // AEROPUERTO DE DESTINO
-            // ---------------------------------------------
-
-            if (!ObjectId.TryParse(
-                destinoAeropuertoId, out var destinoId))
-            {
-                ModelState.AddModelError(
-                    "destinoAeropuertoId",
-                    "Seleccione un aeropuerto de destino.");
-
-                correcto = false;
-            }
-            else
-            {
-                var destino = await _context.Aeropuertos
-                    .Find(x => x.Id == destinoId)
-                    .FirstOrDefaultAsync();
-
-                if (destino == null)
-                {
-                    ModelState.AddModelError(
-                        "destinoAeropuertoId",
-                        "El aeropuerto de destino no existe.");
-
-                    correcto = false;
-                }
-                else if (!destino.Activo)
-                {
-                    ModelState.AddModelError(
-                        "destinoAeropuertoId",
-                        "El aeropuerto de destino está inactivo.");
-
-                    correcto = false;
-                }
-                else
-                {
-                    modelo.Destino = new AeropuertoEmbebido
-                    {
-                        AeropuertoId = destino.Id,
-                        CodigoIATA = destino.CodigoIATA,
-                        Nombre = destino.Nombre,
-                        Localidad = destino.Localidad
-                    };
-                }
-            }
-
-            // ---------------------------------------------
-            // EVITAR MISMO ORIGEN Y DESTINO
-            // ---------------------------------------------
-
-            if (ObjectId.TryParse(origenAeropuertoId, out origenId)
-                && ObjectId.TryParse(destinoAeropuertoId, out destinoId)
-                && origenId == destinoId)
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "El aeropuerto de origen y destino deben ser diferentes.");
-
-                correcto = false;
-            }
-
-            return correcto;
-        }
-
-        // =====================================================
-        // VALIDAR FRECUENCIAS Y DATOS DE LA RUTA
-        // =====================================================
-
-        private void ValidarRuta(Ruta modelo)
-        {
-            if (modelo.IdSql <= 0)
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.IdSql),
-                    "El código SQL debe ser mayor que cero.");
-            }
-
-            if (modelo.TarifaReferencial <= 0 ||
-                double.IsNaN(modelo.TarifaReferencial) ||
-                double.IsInfinity(modelo.TarifaReferencial))
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.TarifaReferencial),
-                    "La tarifa referencial debe ser mayor que cero.");
-            }
-
-            if (modelo.Frecuencias == null)
             {
                 ModelState.AddModelError(
                     "Frecuencias",
-                    "La lista de frecuencias no puede ser nula.");
+                    "Agregue al menos un horario de operación.");
+
+                return new List<FrecuenciaRuta>();
+            }
+
+            try
+            {
+                return JsonSerializer.Deserialize<List<FrecuenciaRuta>>(
+                    json,
+                    JsonOptions) ?? new List<FrecuenciaRuta>();
+            }
+            catch (JsonException)
+            {
+                ModelState.AddModelError(
+                    "Frecuencias",
+                    "No se pudieron interpretar los horarios. Vuelva a agregarlos.");
+
+                return new List<FrecuenciaRuta>();
+            }
+        }
+
+        private void ValidarFrecuencias(
+            List<FrecuenciaRuta> frecuencias,
+            bool rutaActiva)
+        {
+            if (frecuencias == null || frecuencias.Count == 0)
+            {
+                ModelState.AddModelError(
+                    "Frecuencias",
+                    "Agregue al menos un horario de operación.");
 
                 return;
             }
 
-            // ---------------------------------------------
-            // VALIDAR CADA FRECUENCIA
-            // ---------------------------------------------
-
-            foreach (var frecuencia in modelo.Frecuencias)
+            for (int i = 0; i < frecuencias.Count; i++)
             {
-                if (frecuencia == null)
+                var frecuencia = frecuencias[i];
+
+                if (frecuencia.DiaSemana < 1 || frecuencia.DiaSemana > 7)
                 {
                     ModelState.AddModelError(
                         "Frecuencias",
-                        "Existe una frecuencia vacía.");
+                        $"El horario {i + 1} tiene un día de operación inválido.");
+                }
+
+                bool salidaValida = TimeOnly.TryParseExact(
+                    frecuencia.HoraSalida,
+                    "HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out _);
+
+                bool llegadaValida = TimeOnly.TryParseExact(
+                    frecuencia.HoraLlegada,
+                    "HH:mm",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out _);
+
+                if (!salidaValida || !llegadaValida)
+                {
+                    ModelState.AddModelError(
+                        "Frecuencias",
+                        $"Complete correctamente las horas del horario {i + 1}.");
+                }
+                else if (frecuencia.HoraSalida == frecuencia.HoraLlegada)
+                {
+                    ModelState.AddModelError(
+                        "Frecuencias",
+                        $"La salida y llegada del horario {i + 1} no pueden ser iguales.");
+                }
+            }
+
+            var duplicadas = frecuencias
+                .GroupBy(x => new
+                {
+                    x.DiaSemana,
+                    Hora = (x.HoraSalida ?? "").Trim()
+                })
+                .Any(g => g.Count() > 1);
+
+            if (duplicadas)
+            {
+                ModelState.AddModelError(
+                    "Frecuencias",
+                    "No puede registrar dos horarios con el mismo día y hora de salida.");
+            }
+
+            if (rutaActiva && !frecuencias.Any(x => x.Activa))
+            {
+                ModelState.AddModelError(
+                    "Frecuencias",
+                    "Una ruta activa debe tener al menos un horario activo.");
+            }
+        }
+
+        // =========================================================
+        // ASIGNAR AEROPUERTOS REALES A LA RUTA
+        // Los datos embebidos se copian desde la colección aeropuertos.
+        // No se confía en nombres o códigos enviados desde el navegador.
+        // =========================================================
+
+        private async Task<bool> AsignarAeropuertosAsync(
+            Ruta modelo,
+            string? origenAeropuertoId,
+            string? destinoAeropuertoId,
+            ObjectId? origenActual = null,
+            ObjectId? destinoActual = null)
+        {
+            bool correcto = true;
+
+            if (!ObjectId.TryParse(origenAeropuertoId, out var origenId))
+            {
+                ModelState.AddModelError(
+                    "origenAeropuertoId",
+                    "Seleccione un aeropuerto de origen válido.");
+
+                correcto = false;
+            }
+
+            if (!ObjectId.TryParse(destinoAeropuertoId, out var destinoId))
+            {
+                ModelState.AddModelError(
+                    "destinoAeropuertoId",
+                    "Seleccione un aeropuerto de destino válido.");
+
+                correcto = false;
+            }
+
+            if (!correcto)
+                return false;
+
+            if (origenId == destinoId)
+            {
+                ModelState.AddModelError(
+                    "destinoAeropuertoId",
+                    "El aeropuerto de origen y destino deben ser diferentes.");
+
+                return false;
+            }
+
+            var origen = await _context.Aeropuertos
+                .Find(x => x.Id == origenId)
+                .FirstOrDefaultAsync();
+
+            var destino = await _context.Aeropuertos
+                .Find(x => x.Id == destinoId)
+                .FirstOrDefaultAsync();
+
+            if (origen == null)
+            {
+                ModelState.AddModelError(
+                    "origenAeropuertoId",
+                    "El aeropuerto de origen ya no existe.");
+
+                correcto = false;
+            }
+
+            if (destino == null)
+            {
+                ModelState.AddModelError(
+                    "destinoAeropuertoId",
+                    "El aeropuerto de destino ya no existe.");
+
+                correcto = false;
+            }
+
+            if (!correcto)
+                return false;
+
+            // En edición se permite conservar un aeropuerto que fue
+            // desactivado después de haber sido asignado a esta ruta.
+            bool origenEraActual = origenActual.HasValue &&
+                                   origenId == origenActual.Value;
+
+            bool destinoEraActual = destinoActual.HasValue &&
+                                    destinoId == destinoActual.Value;
+
+            if (!origen!.Activo && !origenEraActual)
+            {
+                ModelState.AddModelError(
+                    "origenAeropuertoId",
+                    "No puede seleccionar un aeropuerto de origen inactivo.");
+                correcto = false;
+            }
+
+            if (!destino!.Activo && !destinoEraActual)
+            {
+                ModelState.AddModelError(
+                    "destinoAeropuertoId",
+                    "No puede seleccionar un aeropuerto de destino inactivo.");
+                correcto = false;
+            }
+
+            if (!correcto)
+                return false;
+
+            modelo.Origen = new AeropuertoEmbebido
+            {
+                AeropuertoId = origen.Id,
+                CodigoIATA = origen.CodigoIATA,
+                Nombre = origen.Nombre,
+                Localidad = origen.Localidad
+            };
+
+            modelo.Destino = new AeropuertoEmbebido
+            {
+                AeropuertoId = destino.Id,
+                CodigoIATA = destino.CodigoIATA,
+                Nombre = destino.Nombre,
+                Localidad = destino.Localidad
+            };
+
+            return true;
+        }
+
+        // =========================================================
+        // VUELOS QUE UTILIZAN UNA RUTA Y SUS FRECUENCIAS
+        // =========================================================
+
+        private async Task<List<Vuelo>> ObtenerVuelosDeRutaAsync(ObjectId rutaId)
+        {
+            return await _context.Vuelos
+                .Find(x => x.Ruta.RutaId == rutaId)
+                .ToListAsync();
+        }
+
+        private static List<int> ObtenerFrecuenciasProtegidas(
+            IEnumerable<Vuelo> vuelos)
+        {
+            return vuelos
+                .Where(x => x.Frecuencia != null && x.Frecuencia.IdSql > 0)
+                .Select(x => x.Frecuencia.IdSql)
+                .Distinct()
+                .ToList();
+        }
+
+        private void ValidarFrecuenciasProtegidas(
+            List<FrecuenciaRuta> originales,
+            List<FrecuenciaRuta> enviadas,
+            List<int> idsProtegidos)
+        {
+            foreach (int idProtegido in idsProtegidos)
+            {
+                var original = originales.FirstOrDefault(
+                    x => x.IdSql == idProtegido);
+
+                var enviada = enviadas.FirstOrDefault(
+                    x => x.IdSql == idProtegido);
+
+                if (original == null || enviada == null)
+                {
+                    ModelState.AddModelError(
+                        "Frecuencias",
+                        $"El horario {idProtegido} está asociado a un vuelo y no puede eliminarse.");
 
                     continue;
                 }
 
+                bool cambio =
+                    original.DiaSemana != enviada.DiaSemana ||
+                    original.HoraSalida != enviada.HoraSalida ||
+                    original.HoraLlegada != enviada.HoraLlegada ||
+                    original.Activa != enviada.Activa;
+
+                if (cambio)
+                {
+                    ModelState.AddModelError(
+                        "Frecuencias",
+                        $"El horario {idProtegido} está asociado a un vuelo y no puede modificarse ni desactivarse.");
+                }
+            }
+        }
+
+        // =========================================================
+        // ASIGNAR IDENTIFICADORES INTERNOS A LAS FRECUENCIAS
+        // IdSql es un campo que ya existe en Subdocumentos.cs.
+        // No requiere índice, colección ni cambio de esquema.
+        // =========================================================
+
+        private void AsignarIdsFrecuenciasNuevas(
+            List<FrecuenciaRuta> frecuencias)
+        {
+            for (int i = 0; i < frecuencias.Count; i++)
+                frecuencias[i].IdSql = i + 1;
+        }
+
+        private bool AsignarIdsFrecuenciasEditadas(
+            List<FrecuenciaRuta> enviadas,
+            List<FrecuenciaRuta> originales)
+        {
+            var idsOriginales = originales
+                .Select(x => x.IdSql)
+                .Where(x => x > 0)
+                .ToHashSet();
+
+            var idsRecibidos = new HashSet<int>();
+
+            int siguienteId = originales
+                .Select(x => x.IdSql)
+                .DefaultIfEmpty(0)
+                .Max() + 1;
+
+            foreach (var frecuencia in enviadas)
+            {
                 if (frecuencia.IdSql <= 0)
                 {
-                    ModelState.AddModelError(
-                        "Frecuencias",
-                        "El código de cada frecuencia debe ser mayor que cero.");
+                    frecuencia.IdSql = siguienteId++;
+                    continue;
                 }
 
-                if (frecuencia.DiaSemana < 1 ||
-                    frecuencia.DiaSemana > 7)
+                if (!idsOriginales.Contains(frecuencia.IdSql))
                 {
                     ModelState.AddModelError(
                         "Frecuencias",
-                        "El día de la semana debe estar entre 1 y 7.");
+                        "Se recibió un identificador de horario que no pertenece a esta ruta.");
+
+                    return false;
                 }
 
-                if (!TimeOnly.TryParse(
-                    frecuencia.HoraSalida, out _))
+                if (!idsRecibidos.Add(frecuencia.IdSql))
                 {
                     ModelState.AddModelError(
                         "Frecuencias",
-                        "Ingrese una hora de salida válida.");
-                }
+                        "Se encontró un identificador de horario duplicado.");
 
-                if (!TimeOnly.TryParse(
-                    frecuencia.HoraLlegada, out _))
-                {
-                    ModelState.AddModelError(
-                        "Frecuencias",
-                        "Ingrese una hora de llegada válida.");
+                    return false;
                 }
             }
 
-            // ---------------------------------------------
-            // EVITAR CÓDIGOS REPETIDOS EN FRECUENCIAS
-            // ---------------------------------------------
-
-            if (modelo.Frecuencias
-                .Where(x => x != null)
-                .GroupBy(x => x.IdSql)
-                .Any(g => g.Count() > 1))
-            {
-                ModelState.AddModelError(
-                    "Frecuencias",
-                    "No pueden existir códigos de frecuencia duplicados.");
-            }
+            return true;
         }
 
-        // =====================================================
-        // VERIFICAR ID SQL DUPLICADO
-        // =====================================================
-
-        private async Task<bool> IdSqlDuplicadoAsync(
-            int idSql,
-            ObjectId? rutaActual = null)
-        {
-            var filtro = Builders<Ruta>.Filter.Eq(
-                x => x.IdSql, idSql);
-
-            if (rutaActual.HasValue)
-            {
-                filtro &= Builders<Ruta>.Filter.Ne(
-                    x => x.Id, rutaActual.Value);
-            }
-
-            return await _context.Rutas
-                .Find(filtro)
-                .Limit(1)
-                .AnyAsync();
-        }
-
-        // =====================================================
-        // LISTAR Y BUSCAR
-        // =====================================================
+        // =========================================================
+        // LISTAR RUTAS
+        // =========================================================
 
         [HttpGet]
         public async Task<IActionResult> Index(string? buscar)
         {
             var datos = await _context.Rutas
-                .Find(Builders<Ruta>.Filter.Empty)
-                .SortBy(x => x.IdSql)
+                .Find(_ => true)
                 .ToListAsync();
 
             if (!string.IsNullOrWhiteSpace(buscar))
@@ -310,34 +418,28 @@ namespace MoldeMVC_Core.Controllers
                 buscar = buscar.Trim();
 
                 datos = datos.Where(x =>
-                    (x.Origen?.CodigoIATA ?? "")
-                        .Contains(buscar,
-                            StringComparison.OrdinalIgnoreCase)
-
-                    || (x.Destino?.CodigoIATA ?? "")
-                        .Contains(buscar,
-                            StringComparison.OrdinalIgnoreCase)
-
-                    || (x.Origen?.Localidad ?? "")
-                        .Contains(buscar,
-                            StringComparison.OrdinalIgnoreCase)
-
-                    || (x.Destino?.Localidad ?? "")
-                        .Contains(buscar,
-                            StringComparison.OrdinalIgnoreCase)
-
-                    || x.IdSql.ToString().Contains(buscar)
+                    (x.Origen.CodigoIATA ?? "").Contains(
+                        buscar, StringComparison.OrdinalIgnoreCase) ||
+                    (x.Origen.Nombre ?? "").Contains(
+                        buscar, StringComparison.OrdinalIgnoreCase) ||
+                    (x.Origen.Localidad ?? "").Contains(
+                        buscar, StringComparison.OrdinalIgnoreCase) ||
+                    (x.Destino.CodigoIATA ?? "").Contains(
+                        buscar, StringComparison.OrdinalIgnoreCase) ||
+                    (x.Destino.Nombre ?? "").Contains(
+                        buscar, StringComparison.OrdinalIgnoreCase) ||
+                    (x.Destino.Localidad ?? "").Contains(
+                        buscar, StringComparison.OrdinalIgnoreCase)
                 ).ToList();
             }
 
             ViewBag.Buscar = buscar;
-
-            return View(datos);
+            return View(datos.OrderBy(x => x.Origen.CodigoIATA).ToList());
         }
 
-        // =====================================================
+        // =========================================================
         // DETALLES
-        // =====================================================
+        // =========================================================
 
         [HttpGet]
         public async Task<IActionResult> Details(string id)
@@ -345,23 +447,23 @@ namespace MoldeMVC_Core.Controllers
             if (!ObjectId.TryParse(id, out var objectId))
                 return NotFound();
 
-            var dato = await _context.Rutas
+            var ruta = await _context.Rutas
                 .Find(x => x.Id == objectId)
                 .FirstOrDefaultAsync();
 
-            if (dato == null)
+            if (ruta == null)
                 return NotFound();
 
-            return View(dato);
+            return View(ruta);
         }
 
-        // =====================================================
-        // CREAR - GET
-        // =====================================================
+        // =========================================================
+        // CREAR RUTA
+        // =========================================================
 
         [Authorize(Roles = "Superusuario,Administrador")]
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
             var modelo = new Ruta
             {
@@ -369,14 +471,9 @@ namespace MoldeMVC_Core.Controllers
                 Frecuencias = new List<FrecuenciaRuta>()
             };
 
-            Preparar(modelo, "[]");
-
+            await PrepararFormularioAsync(modelo, "[]");
             return View(modelo);
         }
-
-        // =====================================================
-        // CREAR - POST
-        // =====================================================
 
         [Authorize(Roles = "Superusuario,Administrador")]
         [HttpPost]
@@ -387,74 +484,71 @@ namespace MoldeMVC_Core.Controllers
             string? destinoAeropuertoId,
             string? frecuenciasJson)
         {
-            // Inicializar colecciones
-            modelo.Frecuencias = new List<FrecuenciaRuta>();
-
-            // Leer frecuencias
-            try
-            {
-                modelo.Frecuencias =
-                    LeerLista<FrecuenciaRuta>(frecuenciasJson);
-            }
-            catch (Exception)
-            {
-                ModelState.AddModelError(
-                    "frecuenciasJson",
-                    "La estructura JSON de frecuencias no es válida.");
-            }
-
-            // Validar aeropuertos
             await AsignarAeropuertosAsync(
                 modelo,
                 origenAeropuertoId,
                 destinoAeropuertoId);
 
-            // Validar reglas de negocio
-            ValidarRuta(modelo);
+            modelo.Frecuencias = LeerFrecuencias(frecuenciasJson);
+
+            ValidarFrecuencias(modelo.Frecuencias, modelo.Activa);
+
+            if (modelo.TarifaReferencial <= 0 ||
+                double.IsNaN(modelo.TarifaReferencial) ||
+                double.IsInfinity(modelo.TarifaReferencial))
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.TarifaReferencial),
+                    "Ingrese una tarifa mayor que cero.");
+            }
 
             if (!ModelState.IsValid)
             {
-                Preparar(modelo, frecuenciasJson);
+                await PrepararFormularioAsync(
+                    modelo,
+                    frecuenciasJson,
+                    origenAeropuertoId,
+                    destinoAeropuertoId);
+
                 return View(modelo);
             }
 
             try
             {
-                if (await IdSqlDuplicadoAsync(modelo.IdSql))
-                {
-                    ModelState.AddModelError(
-                        nameof(modelo.IdSql),
-                        "Ya existe una ruta con este código SQL.");
-
-                    Preparar(modelo, frecuenciasJson);
-
-                    return View(modelo);
-                }
+                var ultimaRuta = await _context.Rutas
+                    .Find(_ => true)
+                    .SortByDescending(x => x.IdSql)
+                    .FirstOrDefaultAsync();
 
                 modelo.Id = ObjectId.GenerateNewId();
+                modelo.IdSql = (ultimaRuta?.IdSql ?? 0) + 1;
+
+                AsignarIdsFrecuenciasNuevas(modelo.Frecuencias);
 
                 await _context.Rutas.InsertOneAsync(modelo);
 
-                TempData["Mensaje"] =
-                    "Ruta creada correctamente.";
-
+                TempData["Mensaje"] = "La ruta se registró correctamente.";
                 return RedirectToAction(nameof(Index));
             }
-            catch (MongoException)
+            catch
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    "No se pudo guardar la ruta en MongoDB.");
+                    "No se pudo guardar la ruta. Revise los datos e intente nuevamente.");
 
-                Preparar(modelo, frecuenciasJson);
+                await PrepararFormularioAsync(
+                    modelo,
+                    frecuenciasJson,
+                    origenAeropuertoId,
+                    destinoAeropuertoId);
 
                 return View(modelo);
             }
         }
 
-        // =====================================================
-        // EDITAR - GET
-        // =====================================================
+        // =========================================================
+        // EDITAR RUTA
+        // =========================================================
 
         [Authorize(Roles = "Superusuario,Administrador")]
         [HttpGet]
@@ -463,27 +557,22 @@ namespace MoldeMVC_Core.Controllers
             if (!ObjectId.TryParse(id, out var objectId))
                 return NotFound();
 
-            var dato = await _context.Rutas
+            var ruta = await _context.Rutas
                 .Find(x => x.Id == objectId)
                 .FirstOrDefaultAsync();
 
-            if (dato == null)
+            if (ruta == null)
                 return NotFound();
 
-            Preparar(dato);
+            var vuelos = await ObtenerVuelosDeRutaAsync(objectId);
+            var protegidas = ObtenerFrecuenciasProtegidas(vuelos);
 
-            ViewBag.OrigenId =
-                dato.Origen.AeropuertoId.ToString();
+            await PrepararFormularioAsync(
+                ruta,
+                frecuenciasProtegidas: protegidas);
 
-            ViewBag.DestinoId =
-                dato.Destino.AeropuertoId.ToString();
-
-            return View(dato);
+            return View(ruta);
         }
-
-        // =====================================================
-        // EDITAR - POST
-        // =====================================================
 
         [Authorize(Roles = "Superusuario,Administrador")]
         [HttpPost]
@@ -498,106 +587,93 @@ namespace MoldeMVC_Core.Controllers
             if (!ObjectId.TryParse(id, out var objectId))
                 return NotFound();
 
-            modelo.Frecuencias = new List<FrecuenciaRuta>();
+            var original = await _context.Rutas
+                .Find(x => x.Id == objectId)
+                .FirstOrDefaultAsync();
 
-            try
-            {
-                modelo.Frecuencias =
-                    LeerLista<FrecuenciaRuta>(frecuenciasJson);
-            }
-            catch (Exception)
-            {
-                ModelState.AddModelError(
-                    "frecuenciasJson",
-                    "La estructura JSON de frecuencias no es válida.");
-            }
+            if (original == null)
+                return NotFound();
+
+            var vuelos = await ObtenerVuelosDeRutaAsync(objectId);
+            var protegidas = ObtenerFrecuenciasProtegidas(vuelos);
 
             await AsignarAeropuertosAsync(
                 modelo,
                 origenAeropuertoId,
-                destinoAeropuertoId);
+                destinoAeropuertoId,
+                original.Origen.AeropuertoId,
+                original.Destino.AeropuertoId);
 
-            ValidarRuta(modelo);
+            modelo.Frecuencias = LeerFrecuencias(frecuenciasJson);
+
+            ValidarFrecuenciasProtegidas(
+                original.Frecuencias ?? new List<FrecuenciaRuta>(),
+                modelo.Frecuencias,
+                protegidas);
+
+            AsignarIdsFrecuenciasEditadas(
+                modelo.Frecuencias,
+                original.Frecuencias ?? new List<FrecuenciaRuta>());
+
+            ValidarFrecuencias(modelo.Frecuencias, modelo.Activa);
+
+            if (modelo.TarifaReferencial <= 0 ||
+                double.IsNaN(modelo.TarifaReferencial) ||
+                double.IsInfinity(modelo.TarifaReferencial))
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.TarifaReferencial),
+                    "Ingrese una tarifa mayor que cero.");
+            }
 
             if (!ModelState.IsValid)
             {
-                PrepararEdicion(
+                await PrepararFormularioAsync(
                     modelo,
                     frecuenciasJson,
                     origenAeropuertoId,
-                    destinoAeropuertoId);
+                    destinoAeropuertoId,
+                    protegidas);
 
                 return View(modelo);
             }
 
             try
             {
-                if (await IdSqlDuplicadoAsync(
-                    modelo.IdSql, objectId))
-                {
-                    ModelState.AddModelError(
-                        nameof(modelo.IdSql),
-                        "El código SQL pertenece a otra ruta.");
+                modelo.Id = original.Id;
+                modelo.IdSql = original.IdSql;
 
-                    PrepararEdicion(
-                        modelo,
-                        frecuenciasJson,
-                        origenAeropuertoId,
-                        destinoAeropuertoId);
-
-                    return View(modelo);
-                }
-
-                modelo.Id = objectId;
-
-                var resultado = await _context.Rutas
-                    .ReplaceOneAsync(
-                        x => x.Id == objectId,
-                        modelo);
+                var resultado = await _context.Rutas.ReplaceOneAsync(
+                    x => x.Id == objectId,
+                    modelo);
 
                 if (resultado.MatchedCount == 0)
                     return NotFound();
 
-                TempData["Mensaje"] =
-                    "Ruta actualizada correctamente.";
-
+                TempData["Mensaje"] = "La ruta se actualizó correctamente.";
                 return RedirectToAction(nameof(Index));
             }
-            catch (MongoException)
+            catch
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    "No se pudo actualizar la ruta.");
+                    "No se pudo actualizar la ruta. Intente nuevamente.");
 
-                PrepararEdicion(
+                await PrepararFormularioAsync(
                     modelo,
                     frecuenciasJson,
                     origenAeropuertoId,
-                    destinoAeropuertoId);
+                    destinoAeropuertoId,
+                    protegidas);
 
                 return View(modelo);
             }
         }
 
-        // =====================================================
-        // PREPARAR DATOS DE EDICIÓN
-        // =====================================================
-
-        private void PrepararEdicion(
-            Ruta modelo,
-            string? json,
-            string? origenId,
-            string? destinoId)
-        {
-            Preparar(modelo, json);
-
-            ViewBag.OrigenId = origenId;
-            ViewBag.DestinoId = destinoId;
-        }
-
-        // =====================================================
-        // ELIMINAR - GET
-        // =====================================================
+        // =========================================================
+        // ELIMINAR RUTA
+        // No se permite eliminar una ruta utilizada por vuelos.
+        // =========================================================
 
         [Authorize(Roles = "Superusuario,Administrador")]
         [HttpGet]
@@ -606,19 +682,15 @@ namespace MoldeMVC_Core.Controllers
             if (!ObjectId.TryParse(id, out var objectId))
                 return NotFound();
 
-            var dato = await _context.Rutas
+            var ruta = await _context.Rutas
                 .Find(x => x.Id == objectId)
                 .FirstOrDefaultAsync();
 
-            if (dato == null)
+            if (ruta == null)
                 return NotFound();
 
-            return View(dato);
+            return View(ruta);
         }
-
-        // =====================================================
-        // ELIMINAR - POST
-        // =====================================================
 
         [Authorize(Roles = "Superusuario,Administrador")]
         [HttpPost, ActionName("Delete")]
@@ -628,40 +700,29 @@ namespace MoldeMVC_Core.Controllers
             if (!ObjectId.TryParse(id, out var objectId))
                 return NotFound();
 
-            try
+            var ruta = await _context.Rutas
+                .Find(x => x.Id == objectId)
+                .FirstOrDefaultAsync();
+
+            if (ruta == null)
+                return NotFound();
+
+            var vueloRelacionado = await _context.Vuelos
+                .Find(x => x.Ruta.RutaId == objectId)
+                .FirstOrDefaultAsync();
+
+            if (vueloRelacionado != null)
             {
-                // No eliminar rutas utilizadas por vuelos
-                var tieneVuelos = await _context.Vuelos
-                    .Find(x => x.Ruta.RutaId == objectId)
-                    .Limit(1)
-                    .AnyAsync();
-
-                if (tieneVuelos)
-                {
-                    TempData["Mensaje"] =
-                        "No se puede eliminar la ruta porque tiene vuelos registrados.";
-
-                    return RedirectToAction(nameof(Index));
-                }
-
-                var resultado = await _context.Rutas
-                    .DeleteOneAsync(x => x.Id == objectId);
-
-                if (resultado.DeletedCount == 0)
-                    return NotFound();
-
-                TempData["Mensaje"] =
-                    "Ruta eliminada correctamente.";
+                TempData["Error"] =
+                    "No se puede eliminar esta ruta porque está asociada a uno o más vuelos.";
 
                 return RedirectToAction(nameof(Index));
             }
-            catch (MongoException)
-            {
-                TempData["Mensaje"] =
-                    "No se pudo eliminar la ruta.";
 
-                return RedirectToAction(nameof(Index));
-            }
+            await _context.Rutas.DeleteOneAsync(x => x.Id == objectId);
+
+            TempData["Mensaje"] = "La ruta se eliminó correctamente.";
+            return RedirectToAction(nameof(Index));
         }
     }
 }

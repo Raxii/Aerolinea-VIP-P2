@@ -1,4 +1,113 @@
 @model MoldeMVC_Core.Models.Ruta
-@{ ViewData["Title"] = "Detalle de Rutas"; }
-<div class="container py-4"><div class="d-flex justify-content-between align-items-center mb-3"><div><h1 class="h3 mb-1">Detalle de Rutas</h1><p class="text-muted mb-0">Información del documento seleccionado.</p></div><span class="badge bg-secondary">MongoDB</span></div>
-<div class="card border-0 shadow-sm"><div class="card-body"><dl class="row"><div class="col-md-6"><dt class="text-muted small">ID SQL</dt><dd class="fw-semibold">@(Model.IdSql)</dd></div><div class="col-md-6"><dt class="text-muted small">Origen</dt><dd class="fw-semibold">@(Model.Origen.CodigoIATA + " - " + Model.Origen.Nombre + " (" + Model.Origen.Localidad + ")")</dd></div><div class="col-md-6"><dt class="text-muted small">Destino</dt><dd class="fw-semibold">@(Model.Destino.CodigoIATA + " - " + Model.Destino.Nombre + " (" + Model.Destino.Localidad + ")")</dd></div><div class="col-md-6"><dt class="text-muted small">Tarifa referencial</dt><dd class="fw-semibold">@(Model.TarifaReferencial.ToString("N2"))</dd></div><div class="col-md-6"><dt class="text-muted small">Activa</dt><dd class="fw-semibold">@(Model.Activa ? "Sí" : "No")</dd></div></dl><h2 class="h5 mt-4">Frecuencias</h2><div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>ID SQL</th><th>Día</th><th>Salida</th><th>Llegada</th><th>Activa</th></tr></thead><tbody>@foreach (var f in Model.Frecuencias) { <tr><td>@f.IdSql</td><td>@f.DiaSemana</td><td>@f.HoraSalida</td><td>@f.HoraLlegada</td><td>@(f.Activa ? "Sí" : "No")</td></tr> }</tbody></table></div><div class="d-flex gap-2 mt-4"><a asp-action="Edit" asp-route-id="@Model.Id.ToString()" class="btn btn-primary">Editar</a><a asp-action="Index" class="btn btn-outline-secondary">Volver al listado</a></div></div></div></div>
+
+@{
+    ViewData["Title"] = "Detalle de ruta";
+    bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
+
+    string NombreDia(int dia) => dia switch
+    {
+        1 => "Lunes",
+        2 => "Martes",
+        3 => "Miércoles",
+        4 => "Jueves",
+        5 => "Viernes",
+        6 => "Sábado",
+        7 => "Domingo",
+        _ => "Día no válido"
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Detalle de ruta</h1>
+        <p>Consulta la información del trayecto y sus horarios.</p>
+    </div>
+
+    <div class="av-card mb-4">
+        <div class="av-card-head">Trayecto y tarifa</div>
+        <div class="av-card-body">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="av-help">Aeropuerto de origen</div>
+                    <h4 class="mb-1">@Model.Origen.CodigoIATA</h4>
+                    <div class="fw-semibold">@Model.Origen.Nombre</div>
+                    <div class="av-help">@Model.Origen.Localidad</div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="av-help">Aeropuerto de destino</div>
+                    <h4 class="mb-1">@Model.Destino.CodigoIATA</h4>
+                    <div class="fw-semibold">@Model.Destino.Nombre</div>
+                    <div class="av-help">@Model.Destino.Localidad</div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="av-help">Tarifa referencial</div>
+                    <h4>@Model.TarifaReferencial.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</h4>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="av-help">Estado</div>
+                    <span class="av-pill @(Model.Activa ? "av-pill-ok" : "av-pill-off")">
+                        @(Model.Activa ? "Activa" : "Inactiva")
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">Frecuencias de operación</div>
+        <div class="av-card-body">
+            <div class="table-responsive">
+                <table class="table av-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Día</th>
+                            <th>Hora de salida</th>
+                            <th>Hora de llegada</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Frecuencias?.Any() == true)
+                        {
+                            foreach (var frecuencia in Model.Frecuencias.OrderBy(f => f.DiaSemana))
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@NombreDia(frecuencia.DiaSemana)</td>
+                                    <td>@frecuencia.HoraSalida</td>
+                                    <td>@frecuencia.HoraLlegada</td>
+                                    <td>
+                                        <span class="av-pill @(frecuencia.Activa ? "av-pill-ok" : "av-pill-off")">
+                                            @(frecuencia.Activa ? "Activa" : "Inactiva")
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="4" class="av-empty">Esta ruta no tiene frecuencias registradas.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        @if (admin)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id"
+               class="av-btn-primary text-decoration-none">Editar ruta</a>
+        }
+        <a asp-action="Index" class="av-btn-light text-decoration-none">Volver a rutas</a>
+    </div>
+</div>

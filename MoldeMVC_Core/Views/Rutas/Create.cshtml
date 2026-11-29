@@ -1,20 +1,220 @@
 @model MoldeMVC_Core.Models.Ruta
-@{ ViewData["Title"] = "Nuevo Rutas"; }
-<div class="container py-4"><div class="mb-3"><h1 class="h3 mb-1">Nuevo Rutas</h1><p class="text-muted mb-0">Complete los campos y guarde los cambios.</p></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-4"><form asp-action="Create" method="post">
-<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-<div class="row g-3"><div class="col-md-6"><label asp-for="IdSql" class="form-label">ID SQL</label><input asp-for="IdSql" type="number" class="form-control" /><span asp-validation-for="IdSql" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label">ObjectId aeropuerto origen</label><input name="origenAeropuertoId" value="@ViewBag.OrigenId" class="form-control" placeholder="ObjectId de MongoDB (24 caracteres)" /><div class="form-text">Use el ObjectId del documento relacionado.</div><span class="text-danger">@Html.ValidationMessage("origenAeropuertoId")</span></div>
-<div class="col-md-6"><label asp-for="Origen.CodigoIATA" class="form-label">Origen - código IATA</label><input asp-for="Origen.CodigoIATA" class="form-control" /><span asp-validation-for="Origen.CodigoIATA" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Origen.Nombre" class="form-label">Origen - nombre</label><input asp-for="Origen.Nombre" class="form-control" /><span asp-validation-for="Origen.Nombre" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Origen.Localidad" class="form-label">Origen - localidad</label><input asp-for="Origen.Localidad" class="form-control" /><span asp-validation-for="Origen.Localidad" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label">ObjectId aeropuerto destino</label><input name="destinoAeropuertoId" value="@ViewBag.DestinoId" class="form-control" placeholder="ObjectId de MongoDB (24 caracteres)" /><div class="form-text">Use el ObjectId del documento relacionado.</div><span class="text-danger">@Html.ValidationMessage("destinoAeropuertoId")</span></div>
-<div class="col-md-6"><label asp-for="Destino.CodigoIATA" class="form-label">Destino - código IATA</label><input asp-for="Destino.CodigoIATA" class="form-control" /><span asp-validation-for="Destino.CodigoIATA" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Destino.Nombre" class="form-label">Destino - nombre</label><input asp-for="Destino.Nombre" class="form-control" /><span asp-validation-for="Destino.Nombre" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Destino.Localidad" class="form-label">Destino - localidad</label><input asp-for="Destino.Localidad" class="form-control" /><span asp-validation-for="Destino.Localidad" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="TarifaReferencial" class="form-label">Tarifa referencial</label><input asp-for="TarifaReferencial" type="number" step="any" class="form-control" /><span asp-validation-for="TarifaReferencial" class="text-danger"></span></div>
-<div class="col-md-6"><div class="form-check mt-4"><input asp-for="Activa" class="form-check-input" /><label asp-for="Activa" class="form-check-label">Activa</label></div></div>
-<div class="col-12"><label class="form-label fw-semibold">Frecuencias (JSON)</label><textarea name="frecuenciasJson" class="form-control font-monospace" rows="8">@ViewBag.FrecuenciasJson</textarea><div class="form-text">Ingrese un arreglo JSON. Si no necesita elementos, deje <code>[]</code>.</div><span class="text-danger">@Html.ValidationMessage("frecuenciasJson")</span></div></div>
-<div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button><a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
-</form></div></div></div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Nueva ruta";
+
+    var aeropuertos = ViewBag.Aeropuertos as IEnumerable<Aeropuerto>
+        ?? Enumerable.Empty<Aeropuerto>();
+
+    var origenSel = ViewBag.OrigenSeleccionado as string ?? "";
+    var destinoSel = ViewBag.DestinoSeleccionado as string ?? "";
+    var frecuenciasJson = ViewBag.FrecuenciasJson as string ?? "[]";
+    var protegidasJson = ViewBag.FrecuenciasProtegidasJson as string ?? "[]";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Nueva ruta</h1>
+        <p>Registra el trayecto, la tarifa y los días y horarios de operación.</p>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning">@TempData["Error"]</div>
+    }
+
+    <form asp-action="Create" method="post" id="form-ruta">
+        @Html.AntiForgeryToken()
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All"
+                 class="alert alert-danger av-validation"
+                 role="alert">
+            </div>
+        }
+
+        <div class="av-card mb-4">
+            <div class="av-card-head">Trayecto y tarifa</div>
+            <div class="av-card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="origenAeropuertoId" class="form-label av-label">
+                            Aeropuerto de origen
+                        </label>
+                        <select name="origenAeropuertoId" id="origenAeropuertoId"
+                                class="form-select av-control" required>
+                            <option value="">Selecciona el origen</option>
+                            @foreach (var aeropuerto in aeropuertos)
+                            {
+                                var id = aeropuerto.Id.ToString();
+                                if (id == origenSel)
+                                {
+                                    <option value="@id" selected>
+                                        @aeropuerto.CodigoIATA · @aeropuerto.Nombre (@aeropuerto.Localidad)
+                                    </option>
+                                }
+                                else if (!aeropuerto.Activo)
+                                {
+                                    <option value="@id" disabled>
+                                        @aeropuerto.CodigoIATA · @aeropuerto.Nombre (Inactivo)
+                                    </option>
+                                }
+                                else
+                                {
+                                    <option value="@id">
+                                        @aeropuerto.CodigoIATA · @aeropuerto.Nombre (@aeropuerto.Localidad)
+                                    </option>
+                                }
+                            }
+                        </select>
+                        <span class="text-danger">@Html.ValidationMessage("origenAeropuertoId")</span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="destinoAeropuertoId" class="form-label av-label">
+                            Aeropuerto de destino
+                        </label>
+                        <select name="destinoAeropuertoId" id="destinoAeropuertoId"
+                                class="form-select av-control" required>
+                            <option value="">Selecciona el destino</option>
+                            @foreach (var aeropuerto in aeropuertos)
+                            {
+                                var id = aeropuerto.Id.ToString();
+                                if (id == destinoSel)
+                                {
+                                    <option value="@id" selected>
+                                        @aeropuerto.CodigoIATA · @aeropuerto.Nombre (@aeropuerto.Localidad)
+                                    </option>
+                                }
+                                else if (!aeropuerto.Activo)
+                                {
+                                    <option value="@id" disabled>
+                                        @aeropuerto.CodigoIATA · @aeropuerto.Nombre (Inactivo)
+                                    </option>
+                                }
+                                else
+                                {
+                                    <option value="@id">
+                                        @aeropuerto.CodigoIATA · @aeropuerto.Nombre (@aeropuerto.Localidad)
+                                    </option>
+                                }
+                            }
+                        </select>
+                        <span class="text-danger">@Html.ValidationMessage("destinoAeropuertoId")</span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="TarifaReferencial" class="form-label av-label">
+                            Tarifa referencial (USD)
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input asp-for="TarifaReferencial" type="number"
+                                   min="0.01" step="0.01"
+                                   class="form-control av-control" />
+                        </div>
+                        <span asp-validation-for="TarifaReferencial" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input asp-for="Activa" class="form-check-input" />
+                            <label asp-for="Activa" class="form-check-label fw-semibold">
+                                Ruta activa
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="av-card">
+            <div class="av-card-head">Frecuencias de operación</div>
+            <div class="av-card-body">
+                <p class="av-help mb-3">
+                    Agrega los días y horarios en los que opera esta ruta.
+                    Puedes registrar más de un horario para un mismo día.
+                </p>
+
+                <input type="hidden" id="frecuenciasJson"
+                       name="frecuenciasJson" value="@frecuenciasJson" />
+
+                <input type="hidden" id="frecuenciasProtegidasJson"
+                       value="@protegidasJson" />
+
+                <div id="frecuencias-container" class="d-flex flex-column gap-3"></div>
+
+                <div id="sin-frecuencias" class="av-empty mt-3">
+                    Todavía no has agregado horarios.
+                </div>
+
+                <div id="frecuencias-error" class="text-danger mt-2" role="alert"></div>
+
+                <button type="button" id="add-frequency" class="av-btn-light mt-3">
+                    ＋ Agregar horario
+                </button>
+            </div>
+        </div>
+
+        <template id="frequency-template">
+            <div class="av-frequency-row border rounded-3 p-3">
+                <input type="hidden" class="frequency-id" value="0" />
+
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label av-label">Día de operación</label>
+                        <select class="form-select av-control frequency-day" required>
+                            <option value="1">Lunes</option>
+                            <option value="2">Martes</option>
+                            <option value="3">Miércoles</option>
+                            <option value="4">Jueves</option>
+                            <option value="5">Viernes</option>
+                            <option value="6">Sábado</option>
+                            <option value="7">Domingo</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label av-label">Hora de salida</label>
+                        <input type="time" class="form-control av-control frequency-departure" required />
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label av-label">Hora de llegada</label>
+                        <input type="time" class="form-control av-control frequency-arrival" required />
+                    </div>
+
+                    <div class="col-md-2">
+                        <div class="form-check mb-2">
+                            <input type="checkbox" class="form-check-input frequency-active" checked />
+                            <label class="form-check-label">Activa</label>
+                        </div>
+                        <button type="button" class="av-btn-light remove-frequency">
+                            Quitar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="frequency-protected-note text-muted small mt-2 d-none">
+                    Este horario está asociado a un vuelo y no puede modificarse ni eliminarse.
+                </div>
+            </div>
+        </template>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="av-btn-primary">Guardar ruta</button>
+            <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/rutas-form.js" asp-append-version="true"></script>
+}
