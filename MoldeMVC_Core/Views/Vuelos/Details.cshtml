@@ -1,11 +1,80 @@
 @model MoldeMVC_Core.Models.Vuelo
+@using MoldeMVC_Core.Controllers
+
 @{
-    ViewData["Title"] = "Detalle del vuelo"; bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador"); string[] dias = { "", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
+    ViewData["Title"] = "Detalle del vuelo";
+    bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
 }
+
 @section Styles {
     <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
 }
-<div class="av-page"><div class="av-heading"><h1>@Model.Ruta?.Origen?.CodigoIATA <span class="mx-2">→</span> @Model.Ruta?.Destino?.CodigoIATA</h1><p>Detalle de programación del vuelo.</p></div><div class="av-card"><div class="av-card-head">Información del vuelo</div><div class="av-card-body"><div class="row g-4"><div class="col-md-4"><div class="av-detail-label">Fecha de operación</div><div class="av-detail-value">@Model.FechaOperacion.ToString("dd/MM/yyyy")</div></div><div class="col-md-4"><div class="av-detail-label">Día de operación</div><div class="av-detail-value">@(Model.Frecuencia != null && Model.Frecuencia.DiaSemana >= 1 && Model.Frecuencia.DiaSemana <= 7 ? dias[Model.Frecuencia.DiaSemana] : "No definido")</div></div><div class="col-md-4"><div class="av-detail-label">Estado</div><div class="av-detail-value"><span class="av-pill">@Model.Estado</span></div></div><div class="col-md-6"><div class="av-detail-label">Origen</div><div class="av-detail-value">@Model.Ruta?.Origen?.Nombre (@Model.Ruta?.Origen?.CodigoIATA)</div></div><div class="col-md-6"><div class="av-detail-label">Destino</div><div class="av-detail-value">@Model.Ruta?.Destino?.Nombre (@Model.Ruta?.Destino?.CodigoIATA)</div></div><div class="col-md-6"><div class="av-detail-label">Horario</div><div class="av-detail-value">@Model.Frecuencia?.HoraSalida – @Model.Frecuencia?.HoraLlegada</div></div><div class="col-md-6"><div class="av-detail-label">Aeronave</div><div class="av-detail-value">@(Model.Aeronave == null ? "Pendiente de asignación" : $"{Model.Aeronave.Matricula} · {Model.Aeronave.Modelo}")</div></div></div><div class="d-flex gap-2 mt-4">@if (admin) {
-    <a asp-action="Edit" asp-route-id="@Model.Id" class="av-btn-primary text-decoration-none">Editar</a>
-}
-<a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a></div></div></div></div>
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>@Model.Ruta?.Origen?.CodigoIATA <span class="mx-2">→</span> @Model.Ruta?.Destino?.CodigoIATA</h1>
+        <p>Detalle de la programación del vuelo.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">Información del vuelo</div>
+        <div class="av-card-body">
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="av-detail-label">Fecha de operación</div>
+                    <div class="av-detail-value">@Model.FechaOperacion.ToString("dd/MM/yyyy")</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="av-detail-label">Día de operación</div>
+                    <div class="av-detail-value">@VuelosController.NombreDia(Model.Frecuencia?.DiaSemana ?? 0)</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="av-detail-label">Estado</div>
+                    <div class="av-detail-value"><span class="av-pill">@Model.Estado</span></div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="av-detail-label">Aeropuerto de origen</div>
+                    <div class="av-detail-value">@Model.Ruta?.Origen?.Nombre (@Model.Ruta?.Origen?.CodigoIATA)</div>
+                    <div class="av-help">@Model.Ruta?.Origen?.Localidad</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Aeropuerto de destino</div>
+                    <div class="av-detail-value">@Model.Ruta?.Destino?.Nombre (@Model.Ruta?.Destino?.CodigoIATA)</div>
+                    <div class="av-help">@Model.Ruta?.Destino?.Localidad</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Horario</div>
+                    <div class="av-detail-value">@Model.Frecuencia?.HoraSalida – @Model.Frecuencia?.HoraLlegada</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Tarifa referencial</div>
+                    <div class="av-detail-value">@Model.Ruta?.TarifaReferencial.ToString("C2")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Aeronave</div>
+                    <div class="av-detail-value">
+                        @(Model.Aeronave == null
+                            ? "Pendiente de asignación"
+                            : $"{Model.Aeronave.Matricula} · {Model.Aeronave.Fabricante} {Model.Aeronave.Modelo}")
+                    </div>
+                </div>
+                @if (Model.Aeronave != null)
+                {
+                    <div class="col-md-6">
+                        <div class="av-detail-label">Capacidad de asientos</div>
+                        <div class="av-detail-value">@Model.Aeronave.CapacidadAsientos</div>
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                @if (admin)
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="av-btn-primary text-decoration-none">Editar vuelo</a>
+                }
+                <a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a>
+            </div>
+        </div>
+    </div>
+</div>

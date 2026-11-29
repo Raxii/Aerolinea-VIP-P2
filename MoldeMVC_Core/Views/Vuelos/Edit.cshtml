@@ -1,36 +1,110 @@
 @model MoldeMVC_Core.Models.Vuelo
+@using MoldeMVC_Core.Controllers
 @using MoldeMVC_Core.Models
+
 @{
-    ViewData["Title"] = "Editar vuelo"; var rutas = ViewBag.Rutas as IEnumerable<Ruta> ?? Enumerable.Empty<Ruta>(); var aeronaves = ViewBag.Aeronaves as IEnumerable<Aeronave> ?? Enumerable.Empty<Aeronave>(); var seleccion = ViewBag.RutaFrecuenciaSeleccionada as string ?? $"{Model.Ruta.RutaId}|{Model.Frecuencia.IdSql}"; var aeronaveSel = ViewBag.AeronaveSeleccionada as string ?? Model.Aeronave?.AeronaveId.ToString() ?? ""; var estados = ViewBag.Estados as IEnumerable<string> ?? new[] { "PROGRAMADO" }; string[] dias = { "", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
+    ViewData["Title"] = "Editar vuelo";
+    var rutas = ViewBag.Rutas as IEnumerable<Ruta> ?? Enumerable.Empty<Ruta>();
+    var aeronaves = ViewBag.Aeronaves as IEnumerable<Aeronave> ?? Enumerable.Empty<Aeronave>();
+    var estados = ViewBag.Estados as IEnumerable<string> ?? new[] { "PROGRAMADO" };
+    var seleccion = ViewBag.RutaFrecuenciaSeleccionada as string
+        ?? $"{Model.Ruta?.RutaId}|{Model.Frecuencia?.IdSql}";
+    var rutaActualId = seleccion.Split('|').FirstOrDefault() ?? "";
+    var aeronaveSel = ViewBag.AeronaveSeleccionada as string
+        ?? Model.Aeronave?.AeronaveId.ToString() ?? "";
 }
+
 @section Styles {
     <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
 }
+
 <div class="av-page">
-    <div class="av-heading"><h1>Editar vuelo</h1><p>Actualiza la programación del vuelo seleccionado.</p></div><div class="av-card">
-    <div class="av-card-head">Información de programación</div><div class="av-card-body">
-    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger av-validation"></div>
-        <div class="row g-3">
-            <div class="col-md-6"><label class="form-label av-label" for="rutaFrecuencia">Ruta y horario</label><select name="rutaFrecuencia" id="rutaFrecuencia" class="form-select av-control" required><option value="">Selecciona ruta, día y horario</option>@foreach (var r in rutas) { foreach (var f in (r.Frecuencias ?? new List<FrecuenciaRuta>()).Where(x => x.Activa)) { var key = $"{r.Id}|{f.IdSql}";
-                <option value="@key" selected="@(seleccion == key)">@r.Origen.CodigoIATA → @r.Destino.CodigoIATA · @(f.DiaSemana >= 1 && f.DiaSemana <= 7 ? dias[f.DiaSemana] : "Día no definido") · @f.HoraSalida–@f.HoraLlegada</option>
-            }
-        }
-    </select><span class="text-danger">@Html.ValidationMessage("rutaFrecuencia")</span></div>
-    <div class="col-md-3"><label asp-for="FechaOperacion" class="form-label av-label">Fecha de operación</label><input asp-for="FechaOperacion" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control av-control" /><span asp-validation-for="FechaOperacion" class="text-danger"></span></div><div class="col-md-3"><label asp-for="Estado" class="form-label av-label">Estado del vuelo</label><select asp-for="Estado" class="form-select av-control">@foreach (var e in estados) {
-    <option value="@e" selected="@(Model.Estado == e)">@e</option>
-}
-</select><span asp-validation-for="Estado" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label av-label" for="aeronaveId">Aeronave asignada</label><select name="aeronaveId" id="aeronaveId" class="form-select av-control"><option value="">Pendiente de asignación</option>@foreach (var a in aeronaves) {
-    <option value="@a.Id" selected="@(aeronaveSel == a.Id.ToString())">@a.Matricula · @a.Modelo?.Fabricante @a.Modelo?.Nombre · @a.Modelo?.CapacidadAsientos asientos (@a.Estado)</option>
-}
-</select><div class="av-help">El vuelo puede permanecer sin aeronave mientras se completa la programación.</div><span class="text-danger">@Html.ValidationMessage("aeronaveId")</span></div>
+    <div class="av-heading">
+        <h1>Editar vuelo</h1>
+        <p>Actualiza la ruta, la fecha, el horario y la aeronave asignada.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">Información de programación</div>
+        <div class="av-card-body">
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="All"
+                         class="alert alert-danger av-validation"
+                         role="alert">
+                    </div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="rutaFrecuencia" class="form-label av-label">Ruta, día y horario</label>
+                        <select name="rutaFrecuencia" id="rutaFrecuencia" class="form-select av-control" required>
+                            <option value="">Selecciona una ruta y frecuencia</option>
+                            @foreach (var ruta in rutas.Where(x => x.Activa || x.Id.ToString() == rutaActualId))
+                            {
+                                foreach (var frecuencia in (ruta.Frecuencias ?? new List<FrecuenciaRuta>())
+                                    .Where(x => x.Activa || $"{ruta.Id}|{x.IdSql}" == seleccion))
+                                {
+                                    var key = $"{ruta.Id}|{frecuencia.IdSql}";
+                                    var dia = VuelosController.NombreDia(frecuencia.DiaSemana);
+                                    <option value="@key" selected="@(seleccion == key)">
+                                        @ruta.Origen.CodigoIATA → @ruta.Destino.CodigoIATA · @dia ·
+                                        @frecuencia.HoraSalida–@frecuencia.HoraLlegada
+                                    </option>
+                                }
+                            }
+                        </select>
+                        <span class="text-danger">@Html.ValidationMessage("rutaFrecuencia")</span>
+                        <div class="av-help">Se conserva la ruta actual aunque esté inactiva; puedes cambiarla por otra activa.</div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label asp-for="FechaOperacion" class="form-label av-label">Fecha de operación</label>
+                        <input asp-for="FechaOperacion" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control av-control" required />
+                        <span asp-validation-for="FechaOperacion" class="text-danger"></span>
+                        <div class="av-help">Debe coincidir con el día de la frecuencia.</div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label asp-for="Estado" class="form-label av-label">Estado del vuelo</label>
+                        <select asp-for="Estado" class="form-select av-control">
+                            @foreach (var estado in estados)
+                            {
+                                <option value="@estado" selected="@(Model.Estado == estado)">@estado</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Estado" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="aeronaveId" class="form-label av-label">Aeronave asignada</label>
+                        <select name="aeronaveId" id="aeronaveId" class="form-select av-control">
+                            <option value="">Pendiente de asignación</option>
+                            @foreach (var aeronave in aeronaves)
+                            {
+                                <option value="@aeronave.Id" selected="@(aeronaveSel == aeronave.Id.ToString())">
+                                    @aeronave.Matricula · @aeronave.Modelo?.Fabricante
+                                    @aeronave.Modelo?.Nombre · @aeronave.Modelo?.CapacidadAsientos asientos
+                                    (@aeronave.Estado)
+                                </option>
+                            }
+                        </select>
+                        <div class="av-help">No se permite asignar una aeronave que tenga otro vuelo en un horario superpuesto.</div>
+                        <span class="text-danger">@Html.ValidationMessage("aeronaveId")</span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button class="av-btn-primary" type="submit">Guardar cambios</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
-<div class="d-flex gap-2 mt-4"><button class="av-btn-primary" type="submit">Guardar cambios</button><a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a></div>
-</form>
-</div>
-</div>
-</div>
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }
