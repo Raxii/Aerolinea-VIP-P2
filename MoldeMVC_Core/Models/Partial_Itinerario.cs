@@ -7,7 +7,13 @@ namespace MoldeMVC_Core.Models
     [ModelMetadataType(typeof(ItinerarioMetadata))]
     public partial class Itinerario
     {
-        // Reglas de negocio adicionales de esta entidad pueden ir aquí.
+        // Tramos en el orden del recorrido (se calcula, no se almacena).
+        public List<TramoItinerario> ObtenerTramosOrdenados()
+        {
+            return (Tramos ?? new List<TramoItinerario>())
+                .OrderBy(t => t.Orden)
+                .ToList();
+        }
     }
 
     // DataAnnotations para la misma entidad, sin ViewModels.
@@ -19,7 +25,8 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Referencia")]
         public string Referencia { get; set; } = string.Empty;
 
-        [Display(Name = "Nombre")]
+        [StringLength(150, ErrorMessage = "El nombre no puede superar los 150 caracteres.")]
+        [Display(Name = "Nombre del itinerario")]
         public string Nombre { get; set; } = string.Empty;
 
         [Display(Name = "Estado")]
