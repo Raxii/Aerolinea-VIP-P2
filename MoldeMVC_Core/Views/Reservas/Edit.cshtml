@@ -1,14 +1,63 @@
 @model MoldeMVC_Core.Models.Reserva
-@{ ViewData["Title"] = "Editar Reservas"; }
-<div class="container py-4"><div class="mb-3"><h1 class="h3 mb-1">Editar Reservas</h1><p class="text-muted mb-0">Complete los campos y guarde los cambios.</p></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-4"><form asp-action="Edit" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" />
-<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-<div class="row g-3"><div class="col-md-6"><label asp-for="IdSql" class="form-label">ID SQL</label><input asp-for="IdSql" type="number" class="form-control" /><span asp-validation-for="IdSql" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="CodigoReserva" class="form-label">Código de reserva</label><input asp-for="CodigoReserva" type="text" class="form-control" /><span asp-validation-for="CodigoReserva" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="UsuarioId" class="form-label">Usuario ID (Identity)</label><input asp-for="UsuarioId" class="form-control" /><span asp-validation-for="UsuarioId" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="FechaCreacion" class="form-label">Fecha de creación</label><input asp-for="FechaCreacion" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" /><span asp-validation-for="FechaCreacion" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="FechaExpiracion" class="form-label">Fecha de expiración</label><input asp-for="FechaExpiracion" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" /><span asp-validation-for="FechaExpiracion" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Estado" class="form-label">Estado</label><input asp-for="Estado" class="form-control" /><span asp-validation-for="Estado" class="text-danger"></span></div></div>
-<div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button><a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
-</form></div></div></div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+
+@{
+    ViewData["Title"] = "Editar reserva";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Editar reserva</h1>
+        <p>Actualiza el estado y la fecha de expiración.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">@(Model.CodigoReserva ?? "Reserva")</div>
+        <div class="av-card-body">
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger av-validation"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label av-label">Código de reserva</label>
+                        <input value="@Model.CodigoReserva" class="form-control av-control" readonly />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label av-label" for="estado">Estado</label>
+                        <input id="estado" name="estado" value="@Model.Estado"
+                               class="form-control av-control" maxlength="40" required />
+                        <span class="text-danger">@Html.ValidationMessage("Estado")</span>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="fechaExpiracion" class="form-label av-label">
+                            Fecha de expiración
+                        </label>
+                        <input id="fechaExpiracion" name="fechaExpiracion"
+                               type="datetime-local"
+                               value="@(Model.FechaExpiracion?.ToString("yyyy-MM-ddTHH:mm"))"
+                               class="form-control av-control" />
+                        <span class="text-danger">@Html.ValidationMessage("FechaExpiracion")</span>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label av-label">Fecha de creación</label>
+                        <input value="@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")"
+                               class="form-control av-control" readonly />
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button type="submit" class="av-btn-primary">Guardar cambios</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,62 +1,18 @@
 @model MoldeMVC_Core.Models.Aeronave
-
 @{
-    ViewData["Title"] = "Detalles de aeronave";
-    bool puedeAdministrar = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
+    ViewData["Title"] = "Detalle de aeronave"; bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
 }
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page"><div class="av-heading"><h1>@Model.Matricula</h1><p>Ficha técnica de la aeronave.</p></div><div class="av-card"><div class="av-card-head">Información general</div><div class="av-card-body"><div class="row g-4"><div class="col-md-4"><div class="av-detail-label">Matrícula</div><div class="av-detail-value">@Model.Matricula</div></div><div class="col-md-4"><div class="av-detail-label">Fabricante</div><div class="av-detail-value">@Model.Modelo?.Fabricante</div></div><div class="col-md-4"><div class="av-detail-label">Modelo</div><div class="av-detail-value">@Model.Modelo?.Nombre</div></div><div class="col-md-4"><div class="av-detail-label">Capacidad</div><div class="av-detail-value">@Model.Modelo?.CapacidadAsientos asientos</div></div><div class="col-md-4"><div class="av-detail-label">Estado</div><div class="av-detail-value"><span class="av-pill @(Model.Estado == "ACTIVA" ? "av-pill-ok" : "av-pill-off")">@Model.Estado</span></div></div></div><h5 class="av-section-title mt-4">Distribución · fila única</h5><div class="row g-2">@if (Model.Asientos?.Any() == true) { foreach (var s in Model.Asientos.OrderBy(x => x.NumeroAsiento)) {
+    <div class="col-6 col-md-3"><div class="av-stat"><span class="av-detail-label">Asiento @s.NumeroAsiento</span><strong>@s.Codigo</strong></div></div>
+} } else
+{
 
-<div class="container mt-4">
-    <div class="card shadow-sm mb-3">
-        <div class="card-header bg-info text-white"><h4 class="mb-0">Detalles de la aeronave</h4></div>
-        <div class="card-body p-3">
-            <dl class="row">
-                <dt class="col-sm-4">Código de registro</dt><dd class="col-sm-8">@Model.IdSql</dd>
-                <dt class="col-sm-4">Matrícula</dt><dd class="col-sm-8">@Model.Matricula</dd>
-                <dt class="col-sm-4">Estado</dt><dd class="col-sm-8">@Model.Estado</dd>
-                <dt class="col-sm-4">ID SQL del modelo</dt><dd class="col-sm-8">@Model.Modelo?.IdSql</dd>
-                <dt class="col-sm-4">Fabricante</dt><dd class="col-sm-8">@Model.Modelo?.Fabricante</dd>
-                <dt class="col-sm-4">Modelo</dt><dd class="col-sm-8">@Model.Modelo?.Nombre</dd>
-                <dt class="col-sm-4">Capacidad de asientos</dt><dd class="col-sm-8">@Model.Modelo?.CapacidadAsientos</dd>
-            </dl>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-3">
-        <div class="card-header"><h5 class="mb-0">Asientos (@(Model.Asientos?.Count ?? 0))</h5></div>
-        <div class="card-body p-3">
-            <div class="table-responsive">
-                <table class="table table-striped table-sm align-middle">
-                    <thead class="table-dark">
-                        <tr><th>Número</th><th>Código</th><th>Fila</th><th>Lado</th><th>Ubicación</th></tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.Asientos != null && Model.Asientos.Count > 0)
-                        {
-                            @foreach (var asiento in Model.Asientos)
-                            {
-                                <tr>
-                                    <td>@asiento.NumeroAsiento</td>
-                                    <td>@asiento.Codigo</td>
-                                    <td>@asiento.Fila</td>
-                                    <td>@asiento.Lado</td>
-                                    <td>@asiento.Ubicacion</td>
-                                </tr>
-                            }
-                        }
-                        else
-                        {
-                            <tr><td colspan="5" class="text-center text-muted">No hay asientos registrados.</td></tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <div class="d-flex gap-2">
-                @if (puedeAdministrar)
-                {
-                    <a asp-action="Edit" asp-route-id="@Model.Id.ToString()" class="btn btn-warning">Editar</a>
-                }
-                <a asp-action="Index" class="btn btn-secondary">Volver al listado</a>
-            </div>
-        </div>
-    </div>
-</div>
+    <div class="col-12 text-muted">No hay asientos configurados.</div>
+}
+</div><div class="d-flex gap-2 mt-4">@if (admin) {
+<a asp-action="Edit" asp-route-id="@Model.Id" class="av-btn-primary text-decoration-none">Editar</a>
+}
+<a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a></div></div></div></div>

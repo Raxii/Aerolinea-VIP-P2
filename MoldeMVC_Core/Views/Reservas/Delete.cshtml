@@ -1,3 +1,46 @@
 @model MoldeMVC_Core.Models.Reserva
-@{ ViewData["Title"] = "Eliminar Reservas"; }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@(Model.CodigoReserva ?? ("Reserva #" + Model.IdSql))</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+
+@{
+    ViewData["Title"] = "Eliminar reserva";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Eliminar reserva</h1>
+        <p>Verifica la información antes de confirmar esta operación.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">Confirmación de eliminación</div>
+        <div class="av-card-body">
+            <div class="alert alert-warning">
+                Esta acción eliminará el documento de reserva de MongoDB y no se puede deshacer.
+            </div>
+
+            <h4 class="mb-3">@(Model.CodigoReserva ?? "Reserva sin código")</h4>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="av-detail-label">Fecha de creación</div>
+                    <div class="av-detail-value">@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Estado</div>
+                    <div class="av-detail-value">@Model.Estado</div>
+                </div>
+            </div>
+
+            <form asp-action="DeleteConfirmed" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button type="submit" class="av-btn-danger">Confirmar eliminación</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
