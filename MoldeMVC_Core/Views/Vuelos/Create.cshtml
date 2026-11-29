@@ -1,30 +1,100 @@
 @model MoldeMVC_Core.Models.Vuelo
-@{ ViewData["Title"] = "Nuevo Vuelos"; }
-<div class="container py-4"><div class="mb-3"><h1 class="h3 mb-1">Nuevo Vuelos</h1><p class="text-muted mb-0">Complete los campos y guarde los cambios.</p></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-4"><form asp-action="Create" method="post">
-<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-<div class="row g-3"><div class="col-md-6"><label asp-for="IdSql" class="form-label">ID SQL</label><input asp-for="IdSql" type="number" class="form-control" /><span asp-validation-for="IdSql" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="FechaOperacion" class="form-label">Fecha de operación</label><input asp-for="FechaOperacion" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" /><span asp-validation-for="FechaOperacion" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Estado" class="form-label">Estado</label><input asp-for="Estado" class="form-control" /><span asp-validation-for="Estado" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label">Ruta ObjectId</label><input name="rutaId" value="@ViewBag.RutaId" class="form-control" placeholder="ObjectId de MongoDB (24 caracteres)" /><div class="form-text">Use el ObjectId del documento relacionado.</div><span class="text-danger">@Html.ValidationMessage("rutaId")</span></div>
-<div class="col-md-6"><label asp-for="Ruta.TarifaReferencial" class="form-label">Tarifa referencial</label><input asp-for="Ruta.TarifaReferencial" type="number" step="any" class="form-control" /><span asp-validation-for="Ruta.TarifaReferencial" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label">Origen - ObjectId aeropuerto</label><input name="origenAeropuertoId" value="@ViewBag.OrigenId" class="form-control" placeholder="ObjectId de MongoDB (24 caracteres)" /><div class="form-text">Use el ObjectId del documento relacionado.</div><span class="text-danger">@Html.ValidationMessage("origenAeropuertoId")</span></div>
-<div class="col-md-6"><label asp-for="Ruta.Origen.CodigoIATA" class="form-label">Origen - código IATA</label><input asp-for="Ruta.Origen.CodigoIATA" class="form-control" /><span asp-validation-for="Ruta.Origen.CodigoIATA" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Ruta.Origen.Nombre" class="form-label">Origen - nombre</label><input asp-for="Ruta.Origen.Nombre" class="form-control" /><span asp-validation-for="Ruta.Origen.Nombre" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Ruta.Origen.Localidad" class="form-label">Origen - localidad</label><input asp-for="Ruta.Origen.Localidad" class="form-control" /><span asp-validation-for="Ruta.Origen.Localidad" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label">Destino - ObjectId aeropuerto</label><input name="destinoAeropuertoId" value="@ViewBag.DestinoId" class="form-control" placeholder="ObjectId de MongoDB (24 caracteres)" /><div class="form-text">Use el ObjectId del documento relacionado.</div><span class="text-danger">@Html.ValidationMessage("destinoAeropuertoId")</span></div>
-<div class="col-md-6"><label asp-for="Ruta.Destino.CodigoIATA" class="form-label">Destino - código IATA</label><input asp-for="Ruta.Destino.CodigoIATA" class="form-control" /><span asp-validation-for="Ruta.Destino.CodigoIATA" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Ruta.Destino.Nombre" class="form-label">Destino - nombre</label><input asp-for="Ruta.Destino.Nombre" class="form-control" /><span asp-validation-for="Ruta.Destino.Nombre" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Ruta.Destino.Localidad" class="form-label">Destino - localidad</label><input asp-for="Ruta.Destino.Localidad" class="form-control" /><span asp-validation-for="Ruta.Destino.Localidad" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Frecuencia.IdSql" class="form-label">Frecuencia - ID SQL</label><input asp-for="Frecuencia.IdSql" type="number" class="form-control" /><span asp-validation-for="Frecuencia.IdSql" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Frecuencia.DiaSemana" class="form-label">Frecuencia - día semana (1-7)</label><input asp-for="Frecuencia.DiaSemana" type="number" class="form-control" /><span asp-validation-for="Frecuencia.DiaSemana" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Frecuencia.HoraSalida" class="form-label">Hora salida (HH:mm:ss)</label><input asp-for="Frecuencia.HoraSalida" class="form-control" /><span asp-validation-for="Frecuencia.HoraSalida" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Frecuencia.HoraLlegada" class="form-label">Hora llegada (HH:mm:ss)</label><input asp-for="Frecuencia.HoraLlegada" class="form-control" /><span asp-validation-for="Frecuencia.HoraLlegada" class="text-danger"></span></div>
-<div class="col-md-6"><label class="form-label">Aeronave ObjectId (opcional)</label><input name="aeronaveId" value="@ViewBag.AeronaveId" class="form-control" placeholder="ObjectId de MongoDB (24 caracteres)" /><div class="form-text">Use el ObjectId del documento relacionado.</div><span class="text-danger">@Html.ValidationMessage("aeronaveId")</span></div>
-<div class="col-md-6"><label asp-for="Aeronave.Matricula" class="form-label">Aeronave - matrícula</label><input asp-for="Aeronave.Matricula" type="text" class="form-control" /><span asp-validation-for="Aeronave.Matricula" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Aeronave.Modelo" class="form-label">Aeronave - modelo</label><input asp-for="Aeronave.Modelo" type="text" class="form-control" /><span asp-validation-for="Aeronave.Modelo" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Aeronave.Fabricante" class="form-label">Aeronave - fabricante</label><input asp-for="Aeronave.Fabricante" type="text" class="form-control" /><span asp-validation-for="Aeronave.Fabricante" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Aeronave.CapacidadAsientos" class="form-label">Aeronave - capacidad</label><input asp-for="Aeronave.CapacidadAsientos" type="number" class="form-control" /><span asp-validation-for="Aeronave.CapacidadAsientos" class="text-danger"></span></div></div>
-<div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button><a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
-</form></div></div></div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@using MoldeMVC_Core.Controllers
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Programar vuelo";
+    var rutas = ViewBag.Rutas as IEnumerable<Ruta> ?? Enumerable.Empty<Ruta>();
+    var aeronaves = ViewBag.Aeronaves as IEnumerable<Aeronave> ?? Enumerable.Empty<Aeronave>();
+    var seleccion = ViewBag.RutaFrecuenciaSeleccionada as string ?? "";
+    var aeronaveSel = ViewBag.AeronaveSeleccionada as string ?? "";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Programar vuelo</h1>
+        <p>Selecciona una ruta, su día de operación y la aeronave.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">Información de programación</div>
+        <div class="av-card-body">
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="All"
+                         class="alert alert-danger av-validation"
+                         role="alert">
+                    </div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="rutaFrecuencia" class="form-label av-label">Ruta, día y horario</label>
+                        <select name="rutaFrecuencia" id="rutaFrecuencia" class="form-select av-control" required>
+                            <option value="">Selecciona una ruta y frecuencia</option>
+                            @foreach (var ruta in rutas.Where(x => x.Activa))
+                            {
+                                foreach (var frecuencia in (ruta.Frecuencias ?? new List<FrecuenciaRuta>()).Where(x => x.Activa))
+                                {
+                                    var key = $"{ruta.Id}|{frecuencia.IdSql}";
+                                    var dia = VuelosController.NombreDia(frecuencia.DiaSemana);
+                                    <option value="@key" selected="@(seleccion == key)">
+                                        @ruta.Origen.CodigoIATA → @ruta.Destino.CodigoIATA · @dia ·
+                                        @frecuencia.HoraSalida–@frecuencia.HoraLlegada
+                                    </option>
+                                }
+                            }
+                        </select>
+                        <span class="text-danger">@Html.ValidationMessage("rutaFrecuencia")</span>
+                        <div class="av-help">Solo se muestran rutas y frecuencias activas.</div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label asp-for="FechaOperacion" class="form-label av-label">Fecha de operación</label>
+                        <input asp-for="FechaOperacion" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control av-control" required />
+                        <span asp-validation-for="FechaOperacion" class="text-danger"></span>
+                        <div class="av-help">Debe coincidir con el día seleccionado.</div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label av-label">Estado inicial</label>
+                        <div class="form-control av-control bg-light">PROGRAMADO</div>
+                        <input type="hidden" name="Estado" value="PROGRAMADO" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="aeronaveId" class="form-label av-label">Aeronave asignada</label>
+                        <select name="aeronaveId" id="aeronaveId" class="form-select av-control">
+                            <option value="">Pendiente de asignación</option>
+                            @foreach (var aeronave in aeronaves)
+                            {
+                                <option value="@aeronave.Id" selected="@(aeronaveSel == aeronave.Id.ToString())">
+                                    @aeronave.Matricula · @aeronave.Modelo?.Fabricante
+                                    @aeronave.Modelo?.Nombre · @aeronave.Modelo?.CapacidadAsientos asientos
+                                    (@aeronave.Estado)
+                                </option>
+                            }
+                        </select>
+                        <div class="av-help">La asignación de aeronave es opcional y puede realizarse posteriormente.</div>
+                        <span class="text-danger">@Html.ValidationMessage("aeronaveId")</span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button class="av-btn-primary" type="submit">Guardar programación</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

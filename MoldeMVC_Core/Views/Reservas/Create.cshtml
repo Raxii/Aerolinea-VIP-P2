@@ -1,14 +1,230 @@
 @model MoldeMVC_Core.Models.Reserva
-@{ ViewData["Title"] = "Nuevo Reservas"; }
-<div class="container py-4"><div class="mb-3"><h1 class="h3 mb-1">Nuevo Reservas</h1><p class="text-muted mb-0">Complete los campos y guarde los cambios.</p></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-4"><form asp-action="Create" method="post">
-<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-<div class="row g-3"><div class="col-md-6"><label asp-for="IdSql" class="form-label">ID SQL</label><input asp-for="IdSql" type="number" class="form-control" /><span asp-validation-for="IdSql" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="CodigoReserva" class="form-label">Código de reserva</label><input asp-for="CodigoReserva" type="text" class="form-control" /><span asp-validation-for="CodigoReserva" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="UsuarioId" class="form-label">Usuario ID (Identity)</label><input asp-for="UsuarioId" class="form-control" /><span asp-validation-for="UsuarioId" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="FechaCreacion" class="form-label">Fecha de creación</label><input asp-for="FechaCreacion" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" /><span asp-validation-for="FechaCreacion" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="FechaExpiracion" class="form-label">Fecha de expiración</label><input asp-for="FechaExpiracion" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" /><span asp-validation-for="FechaExpiracion" class="text-danger"></span></div>
-<div class="col-md-6"><label asp-for="Estado" class="form-label">Estado</label><input asp-for="Estado" class="form-control" /><span asp-validation-for="Estado" class="text-danger"></span></div></div>
-<div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button><a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
-</form></div></div></div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@using MoldeMVC_Core.Models
+@{
+    ViewData["Title"] = "Nueva reserva";
+    var vuelos = ViewBag.Vuelos as IEnumerable<Vuelo> ?? Enumerable.Empty<Vuelo>();
+    var pasajerosRegistrados = ViewBag.PasajerosRegistrados as IEnumerable<Pasajero> ?? Enumerable.Empty<Pasajero>();
+    var tiposDocumento = ViewBag.TiposDocumento as IEnumerable<Catalogo> ?? Enumerable.Empty<Catalogo>();
+    var vueloSeleccionado = ViewBag.VueloSeleccionado as string ?? "";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/reservas-form.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page reserva-page">
+    <div class="av-heading">
+        <h1>Nueva reserva</h1>
+        <p>Selecciona tu vuelo, elige los asientos y registra los datos de cada pasajero.</p>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning">@TempData["Error"]</div>
+    }
+
+    @if (!vuelos.Any())
+    {
+        <div class="alert alert-info">
+            Actualmente no hay vuelos futuros en estado PROGRAMADO o CONFIRMADO con aeronave asignada.
+            Para probar reservas, primero programa un vuelo futuro desde el módulo Vuelos.
+        </div>
+    }
+
+    <form asp-action="Create"
+          method="post"
+          id="form-reserva"
+          data-map-url="@Url.Action("MapaAsientos", "Reservas")"
+          data-selected-seats="@ViewBag.AsientosSeleccionadosJson"
+          data-selected-passengers="@ViewBag.PasajerosSeleccionadosJson"
+          data-passenger-values="@ViewBag.PasajerosFormularioJson">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger av-validation"></div>
+
+        <section class="av-card mb-4">
+            <div class="av-card-head">1. Vuelo y trayecto</div>
+            <div class="av-card-body">
+                <div class="row g-3">
+                    <div class="col-lg-8">
+                        <label for="vueloId" class="form-label av-label">Vuelo disponible</label>
+                        <select id="vueloId" name="vueloId" class="form-select av-control" required>
+                            <option value="">Selecciona un vuelo</option>
+                            @foreach (var vuelo in vuelos)
+                            {
+                                var value = vuelo.Id.ToString();
+                                var ruta = $"{vuelo.Ruta?.Origen?.CodigoIATA ?? "—"} → {vuelo.Ruta?.Destino?.CodigoIATA ?? "—"}";
+                                var fecha = vuelo.FechaOperacion.ToString("dd/MM/yyyy");
+                                var hora = vuelo.Frecuencia?.HoraSalida ?? "--:--";
+                                var aeronave = vuelo.Aeronave?.Matricula ?? "Sin matrícula";
+                                <option value="@value" selected="@(vueloSeleccionado == value)">
+                                    @ruta · @fecha · @hora · @aeronave
+                                </option>
+                            }
+                        </select>
+                        <span class="text-danger">@Html.ValidationMessage("vueloId")</span>
+                    </div>
+                    <div class="col-lg-4">
+                        <label for="cantidadPasajeros" class="form-label av-label">Cantidad de pasajeros</label>
+                        <div class="input-group">
+                            <button type="button" class="btn btn-outline-secondary" id="restar-pasajero" aria-label="Disminuir pasajeros">−</button>
+                            <input id="cantidadPasajeros" name="cantidadPasajeros" type="number" min="1" max="7" value="1" class="form-control av-control text-center" required />
+                            <button type="button" class="btn btn-outline-secondary" id="sumar-pasajero" aria-label="Aumentar pasajeros">＋</button>
+                        </div>
+                        <small class="av-help">Puedes reservar de 1 a 7 plazas, según la disponibilidad.</small>
+                    </div>
+                </div>
+
+                <div id="resumen-vuelo" class="flight-summary mt-3" hidden>
+                    <div>
+                        <span class="flight-summary-label">Trayecto</span>
+                        <strong id="vuelo-trayecto">—</strong>
+                    </div>
+                    <div>
+                        <span class="flight-summary-label">Fecha y horario</span>
+                        <strong id="vuelo-fecha-hora">—</strong>
+                    </div>
+                    <div>
+                        <span class="flight-summary-label">Aeronave</span>
+                        <strong id="vuelo-aeronave">—</strong>
+                    </div>
+                    <div>
+                        <span class="flight-summary-label">Tarifa por pasajero</span>
+                        <strong id="vuelo-tarifa">$0,00</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="av-card mb-4">
+            <div class="av-card-head">2. Selección de asientos</div>
+            <div class="av-card-body">
+                <p class="av-help mb-3">Selecciona exactamente un asiento por pasajero. La disponibilidad se consulta nuevamente al guardar.</p>
+                <div class="seat-legend mb-3">
+                    <span><i class="seat-dot available"></i> Disponible</span>
+                    <span><i class="seat-dot selected"></i> Tu selección</span>
+                    <span><i class="seat-dot reserved"></i> Reservado</span>
+                    <span><i class="seat-dot occupied"></i> Ocupado</span>
+                </div>
+
+                <div id="seat-map-message" class="seat-map-message">
+                    Selecciona un vuelo para mostrar la distribución real de asientos de su aeronave.
+                </div>
+                <div id="seat-map" class="seat-map" aria-live="polite"></div>
+                <div id="seat-selection-status" class="seat-selection-status" aria-live="polite">
+                    0 de 1 asientos seleccionados.
+                </div>
+                <div id="asientos-seleccionados-container"></div>
+                <span class="text-danger d-block">@Html.ValidationMessage("asientosSeleccionados")</span>
+            </div>
+        </section>
+
+        <section class="av-card mb-4">
+            <div class="av-card-head">3. Datos de los pasajeros</div>
+            <div class="av-card-body">
+                <p class="av-help mb-3">Cada asiento debe quedar asociado a una persona. Puedes seleccionar un pasajero registrado o ingresar los datos de uno nuevo.</p>
+                <div id="pasajeros-container" class="passenger-list"></div>
+            </div>
+        </section>
+
+        <section class="av-card mb-4">
+            <div class="av-card-head">4. Resumen de la reserva</div>
+            <div class="av-card-body">
+                <div class="reservation-total-row">
+                    <div>
+                        <span class="flight-summary-label">Pasajeros</span>
+                        <strong id="resumen-cantidad">1</strong>
+                    </div>
+                    <div>
+                        <span class="flight-summary-label">Asientos elegidos</span>
+                        <strong id="resumen-asientos">Pendiente</strong>
+                    </div>
+                    <div class="reservation-total">
+                        <span class="flight-summary-label">Total referencial</span>
+                        <strong id="resumen-total">$0,00</strong>
+                    </div>
+                </div>
+                <div class="alert alert-info mt-3 mb-0">
+                    La reserva se registra como PENDIENTE y mantiene los asientos durante 20 minutos para completar el proceso de compra.
+                </div>
+            </div>
+        </section>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="av-btn-primary" @(vuelos.Any() ? null : "disabled")>Crear reserva</button>
+            <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+<template id="pasajero-template">
+    <article class="passenger-card" data-index="__index__">
+        <div class="passenger-card-head">
+            <div>
+                <span class="passenger-number">PASAJERO __number__</span>
+                <h3>Datos del viajero</h3>
+            </div>
+            <span class="passenger-seat-label">Asiento pendiente</span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label av-label">Pasajero</label>
+            <select name="pasajerosSeleccionados[__index__]" class="form-select av-control passenger-existing-select">
+                <option value="NUEVO">Registrar un pasajero nuevo</option>
+                @foreach (var pasajero in pasajerosRegistrados)
+                {
+                    <option value="@pasajero.Id.ToString()"
+                            data-nombre="@($"{pasajero.Nombres} {pasajero.Apellidos}")"
+                            data-documento="@($"{pasajero.TipoDocumento?.Descripcion}: {pasajero.NumeroDocumento}")">
+                        @pasajero.Apellidos @pasajero.Nombres · @pasajero.NumeroDocumento
+                    </option>
+                }
+            </select>
+            <div class="existing-passenger-summary" hidden></div>
+        </div>
+
+        <div class="new-passenger-fields">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label av-label">Tipo de documento</label>
+                    <select name="pasajeros[__index__].TipoDocumento.Codigo" class="form-select av-control passenger-type" required>
+                        <option value="">Selecciona</option>
+                        @foreach (var tipo in tiposDocumento)
+                        {
+                            <option value="@tipo.Codigo">@tipo.Descripcion</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label av-label">Número de documento</label>
+                    <input name="pasajeros[__index__].NumeroDocumento" class="form-control av-control" maxlength="30" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label av-label">Fecha de nacimiento</label>
+                    <input name="pasajeros[__index__].FechaNacimiento" type="date" class="form-control av-control" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label av-label">Nombres</label>
+                    <input name="pasajeros[__index__].Nombres" class="form-control av-control" maxlength="100" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label av-label">Apellidos</label>
+                    <input name="pasajeros[__index__].Apellidos" class="form-control av-control" maxlength="100" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label av-label">Correo electrónico (opcional)</label>
+                    <input name="pasajeros[__index__].Correo" type="email" class="form-control av-control" maxlength="150" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label av-label">Teléfono (opcional)</label>
+                    <input name="pasajeros[__index__].Telefono" class="form-control av-control" maxlength="30" />
+                </div>
+            </div>
+        </div>
+    </article>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/reservas-form.js" asp-append-version="true"></script>
+}

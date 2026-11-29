@@ -1,3 +1,71 @@
 @model MoldeMVC_Core.Models.Ruta
-@{ ViewData["Title"] = "Eliminar Rutas"; }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@(Model.Origen.CodigoIATA + " → " + Model.Destino.CodigoIATA)</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+
+@{
+    ViewData["Title"] = "Eliminar ruta";
+    bool tieneVuelos = ViewBag.TieneVuelos is bool valor && valor;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Eliminar ruta</h1>
+        <p>Verifica la información antes de confirmar la eliminación.</p>
+    </div>
+
+    @if (tieneVuelos)
+    {
+        <div class="alert alert-warning av-validation">
+            Esta ruta tiene vuelos registrados y no puede eliminarse.
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-warning av-validation">
+            ¿Estás seguro de que deseas eliminar esta ruta? Esta acción no se puede deshacer.
+        </div>
+    }
+
+    <div class="av-card">
+        <div class="av-card-head">Ruta que se eliminará</div>
+        <div class="av-card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="av-help">Origen</div>
+                    <div class="fw-semibold">@Model.Origen.CodigoIATA · @Model.Origen.Nombre</div>
+                    <div class="av-help">@Model.Origen.Localidad</div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="av-help">Destino</div>
+                    <div class="fw-semibold">@Model.Destino.CodigoIATA · @Model.Destino.Nombre</div>
+                    <div class="av-help">@Model.Destino.Localidad</div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="av-help">Tarifa referencial</div>
+                    <div class="fw-semibold">
+                        @Model.TarifaReferencial.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"))
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="av-help">Frecuencias registradas</div>
+                    <div class="fw-semibold">@(Model.Frecuencias?.Count ?? 0)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-4">
+        <div class="d-flex flex-wrap gap-2">
+            @if (!tieneVuelos)
+            {
+                <button type="submit" class="av-btn-primary">Confirmar eliminación</button>
+            }
+            <a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a>
+        </div>
+    </form>
+</div>
