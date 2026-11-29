@@ -1,3 +1,5 @@
+
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -17,95 +19,130 @@ namespace MoldeMVC_Core.Controllers
             _context = context;
         }
 
-        public IActionResult Index(string? buscar)
+        // =====================================================
+        // IDENTIFICAR PERMISOS
+        // =====================================================
+
+        private bool PuedeConsultarTodas()
         {
-            var datos = _context.Reservas.Find(documento => true).ToList();
+            return User.IsInRole("Superusuario")
+                || User.IsInRole("Administrador")
+                || User.IsInRole("Counter");
+        }
+
+        private string ObtenerUsuarioId()
+        {
+            return User.FindFirstValue(
+                ClaimTypes.NameIdentifier) ?? string.Empty;
+        }
+
+        // =====================================================
+        // CONSULTA SEGÚN EL USUARIO
+        // =====================================================
+
+        private FilterDefinition<Reserva> ConstruirFiltroUsuario()
+        {
+            var filtro = Builders<Reserva>.Filter.Empty;
+
+            if (!PuedeConsultarTodas())
+            {
+                string usuarioId = ObtenerUsuarioId();
+
+                filtro = Builders<Reserva>.Filter.Eq(
+                    x => x.UsuarioId,
+                    usuarioId);
+            }
+
+            return filtro;
+        }
+
+        // =====================================================
+        // LISTAR Y BUSCAR RESERVAS
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Index(string? buscar)
+        {
+            if (!PuedeConsultarTodas() &&
+                !User.IsInRole("Pasajero"))
+            {
+                return Forbid();
+            }
+
+            var filtro = ConstruirFiltroUsuario();
+
+            var datos = await _context.Reservas
+                .Find(filtro)
+                .SortByDescending(x => x.FechaCreacion)
+                .ToListAsync();
+
             if (!string.IsNullOrWhiteSpace(buscar))
-                datos = datos.Where(x => (x.CodigoReserva ?? "").Contains(buscar, StringComparison.OrdinalIgnoreCase) || x.UsuarioId.Contains(buscar, StringComparison.OrdinalIgnoreCase) || x.Estado.Contains(buscar, StringComparison.OrdinalIgnoreCase) || x.IdSql.ToString().Contains(buscar)).ToList();
+            {
+                buscar = buscar.Trim();
+
+                datos = datos.Where(x =>
+                    (x.CodigoReserva ?? "").Contains(
+                        buscar,
+                        StringComparison.OrdinalIgnoreCase)
+
+                    || x.Estado.Contains(
+                        buscar,
+                        StringComparison.OrdinalIgnoreCase)
+
+                    || x.IdSql.ToString().Contains(buscar)
+                ).ToList();
+            }
+
             ViewBag.Buscar = buscar;
+
             return View(datos);
         }
 
-        public IActionResult Details(string id)
-        {
-            if (!ObjectId.TryParse(id, out var objectId)) return NotFound();
-            var dato = _context.Reservas.Find(x => x.Id == objectId).FirstOrDefault();
-            if (dato == null) return NotFound();
-            return View(dato);
-        }
+        // =====================================================
+        // MIS RESERVAS
+        // =====================================================
 
+        [Authorize(Roles = "Pasajero")]
         [HttpGet]
-        public IActionResult Create()
+        public IActionResult MisReservas()
         {
-            return View(new Reserva { FechaCreacion = DateTime.Now, Estado = "PENDIENTE" });
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult Create(Reserva modelo)
-        {
-            if (!ModelState.IsValid) return View(modelo);
-            try
-            {
-                modelo.Id = ObjectId.GenerateNewId();
-                _context.Reservas.InsertOne(modelo);
-                TempData["Mensaje"] = "Registro creado correctamente.";
-                return RedirectToAction(nameof(Index));
-            }
-            catch (Exception)
-            {
-                ModelState.AddModelError(string.Empty, "No se pudo guardar. Verifique los datos y que no exista un identificador duplicado.");
-                return View(modelo);
-            }
-        }
-
-        [HttpGet]
-        public IActionResult Edit(string id)
-        {
-            if (!ObjectId.TryParse(id, out var objectId)) return NotFound();
-            var dato = _context.Reservas.Find(x => x.Id == objectId).FirstOrDefault();
-            if (dato == null) return NotFound();
-            return View(dato);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult Edit(string id, Reserva modelo)
-        {
-            if (!ObjectId.TryParse(id, out var objectId)) return NotFound();
-            if (!ModelState.IsValid) return View(modelo);
-            try
-            {
-                modelo.Id = objectId;
-                var resultado = _context.Reservas.ReplaceOne(x => x.Id == objectId, modelo);
-                if (resultado.MatchedCount == 0) return NotFound();
-                TempData["Mensaje"] = "Registro actualizado correctamente.";
-                return RedirectToAction(nameof(Index));
-            }
-            catch (Exception)
-            {
-                ModelState.AddModelError(string.Empty, "No se pudo actualizar. Verifique los datos y que no exista un identificador duplicado.");
-                return View(modelo);
-            }
-        }
-
-        [HttpGet]
-        public IActionResult Delete(string id)
-        {
-            if (!ObjectId.TryParse(id, out var objectId)) return NotFound();
-            var dato = _context.Reservas.Find(x => x.Id == objectId).FirstOrDefault();
-            if (dato == null) return NotFound();
-            return View(dato);
-        }
-
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        public IActionResult DeleteConfirmed(string id)
-        {
-            if (!ObjectId.TryParse(id, out var objectId)) return NotFound();
-            _context.Reservas.DeleteOne(x => x.Id == objectId);
-            TempData["Mensaje"] = "Registro eliminado correctamente.";
             return RedirectToAction(nameof(Index));
+        }
+
+        // =====================================================
+        // DETALLES DE UNA RESERVA
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Details(string id)
+        {
+            if (!PuedeConsultarTodas() &&
+                !User.IsInRole("Pasajero"))
+            {
+                return Forbid();
+            }
+
+            if (!ObjectId.TryParse(id, out var objectId))
+                return NotFound();
+
+            var filtroId = Builders<Reserva>.Filter.Eq(
+                x => x.Id,
+                objectId);
+
+            var filtroUsuario = ConstruirFiltroUsuario();
+
+            var filtroFinal = Builders<Reserva>.Filter.And(
+                filtroId,
+                filtroUsuario);
+
+            var dato = await _context.Reservas
+                .Find(filtroFinal)
+                .FirstOrDefaultAsync();
+
+            if (dato == null)
+                return NotFound();
+
+            return View(dato);
         }
     }
 }

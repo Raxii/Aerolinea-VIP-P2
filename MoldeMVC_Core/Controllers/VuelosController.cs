@@ -4,44 +4,614 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
 using MoldeMVC_Core.Models;
+
 namespace MoldeMVC_Core.Controllers
 {
     [Authorize]
     public class VuelosController : Controller
     {
         private readonly MongoDbContext _context;
-        public VuelosController(MongoDbContext context) { _context = context; }
-        private bool AsignarIds(Vuelo m, string? rutaId, string? origenAeropuertoId, string? destinoAeropuertoId, string? aeronaveId)
+
+        public VuelosController(MongoDbContext context)
         {
-            bool ok = true;
-            if (!ObjectId.TryParse(rutaId, out var r)) { ModelState.AddModelError("rutaId", "Ingrese un ObjectId válido para la ruta."); ok = false; } else m.Ruta.RutaId = r;
-            if (!ObjectId.TryParse(origenAeropuertoId, out var o)) { ModelState.AddModelError("origenAeropuertoId", "ObjectId del aeropuerto de origen inválido."); ok = false; } else m.Ruta.Origen.AeropuertoId = o;
-            if (!ObjectId.TryParse(destinoAeropuertoId, out var d)) { ModelState.AddModelError("destinoAeropuertoId", "ObjectId del aeropuerto de destino inválido."); ok = false; } else m.Ruta.Destino.AeropuertoId = d;
-            if (string.IsNullOrWhiteSpace(aeronaveId)) m.Aeronave = null;
-            else if (!ObjectId.TryParse(aeronaveId, out var a)) { ModelState.AddModelError("aeronaveId", "ObjectId de aeronave inválido."); ok = false; }
-            else if (m.Aeronave != null) m.Aeronave.AeronaveId = a;
-            else { ModelState.AddModelError("aeronaveId", "Complete los datos de la aeronave o deje vacío su ObjectId."); ok = false; }
-            return ok;
+            _context = context;
         }
-        public IActionResult Index(string? buscar) { var d = _context.Vuelos.Find(x => true).ToList(); if (!string.IsNullOrWhiteSpace(buscar)) d = d.Where(x => x.Estado.Contains(buscar, StringComparison.OrdinalIgnoreCase) || x.Ruta.Origen.CodigoIATA.Contains(buscar, StringComparison.OrdinalIgnoreCase) || x.Ruta.Destino.CodigoIATA.Contains(buscar, StringComparison.OrdinalIgnoreCase) || x.IdSql.ToString().Contains(buscar)).ToList(); ViewBag.Buscar = buscar; return View(d); }
-        public IActionResult Details(string id) { if (!ObjectId.TryParse(id, out var oid)) return NotFound(); var d = _context.Vuelos.Find(x => x.Id == oid).FirstOrDefault(); return d == null ? NotFound() : View(d); }
-        [HttpGet] public IActionResult Create() { return View(new Vuelo { FechaOperacion = DateTime.Now, Estado = "PROGRAMADO", Aeronave = new AeronaveVuelo() }); }
-        [HttpPost, ValidateAntiForgeryToken] public IActionResult Create(Vuelo modelo, string? rutaId, string? origenAeropuertoId, string? destinoAeropuertoId, string? aeronaveId)
+
+        // =====================================================
+        // CARGAR LISTAS PARA LAS VISTAS
+        // =====================================================
+
+        private async Task PrepararListasAsync(
+            string? rutaId = null,
+            string? aeronaveId = null,
+            string? frecuenciaId = null)
         {
-            AsignarIds(modelo, rutaId, origenAeropuertoId, destinoAeropuertoId, aeronaveId);
-            if (!ModelState.IsValid) return View(modelo);
-            try { modelo.Id = ObjectId.GenerateNewId(); _context.Vuelos.InsertOne(modelo); TempData["Mensaje"] = "Vuelo creado correctamente."; return RedirectToAction(nameof(Index)); }
-            catch { ModelState.AddModelError(string.Empty, "No se pudo guardar el vuelo. Revise el ID SQL y los ObjectId relacionados."); return View(modelo); }
+            ViewBag.Rutas = await _context.Rutas
+                .Find(x => x.Activa)
+                .SortBy(x => x.IdSql)
+                .ToListAsync();
+
+            ViewBag.Aeronaves = await _context.Aeronaves
+                .Find(x => true)
+                .SortBy(x => x.Matricula)
+                .ToListAsync();
+
+            Ruta? ruta = null;
+
+            if (ObjectId.TryParse(rutaId, out var rid))
+            {
+                ruta = await _context.Rutas
+                    .Find(x => x.Id == rid)
+                    .FirstOrDefaultAsync();
+            }
+
+            ViewBag.Frecuencias = ruta?.Frecuencias?
+                .Where(x => x.Activa)
+                .ToList() ?? new List<FrecuenciaRuta>();
+
+            ViewBag.RutaSeleccionada = rutaId;
+            ViewBag.AeronaveSeleccionada = aeronaveId;
+            ViewBag.FrecuenciaSeleccionada = frecuenciaId;
         }
-        [HttpGet] public IActionResult Edit(string id) { if (!ObjectId.TryParse(id, out var oid)) return NotFound(); var d = _context.Vuelos.Find(x => x.Id == oid).FirstOrDefault(); if (d == null) return NotFound(); d.Aeronave ??= new AeronaveVuelo(); ViewBag.RutaId = d.Ruta.RutaId.ToString(); ViewBag.OrigenId = d.Ruta.Origen.AeropuertoId.ToString(); ViewBag.DestinoId = d.Ruta.Destino.AeropuertoId.ToString(); ViewBag.AeronaveId = d.Aeronave?.AeronaveId.ToString() ?? ""; return View(d); }
-        [HttpPost, ValidateAntiForgeryToken] public IActionResult Edit(string id, Vuelo modelo, string? rutaId, string? origenAeropuertoId, string? destinoAeropuertoId, string? aeronaveId)
+
+        // =====================================================
+        // VALIDAR Y CONSTRUIR SUBDOCUMENTOS
+        // =====================================================
+
+        private async Task<bool> AsignarDatosAsync(
+            Vuelo modelo,
+            string? rutaId,
+            string? frecuenciaId,
+            string? aeronaveId)
         {
-            if (!ObjectId.TryParse(id, out var oid)) return NotFound(); AsignarIds(modelo, rutaId, origenAeropuertoId, destinoAeropuertoId, aeronaveId);
-            if (!ModelState.IsValid) { ViewBag.RutaId = rutaId; ViewBag.OrigenId = origenAeropuertoId; ViewBag.DestinoId = destinoAeropuertoId; ViewBag.AeronaveId = aeronaveId; return View(modelo); }
-            try { modelo.Id = oid; var r = _context.Vuelos.ReplaceOne(x => x.Id == oid, modelo); if (r.MatchedCount == 0) return NotFound(); TempData["Mensaje"] = "Vuelo actualizado correctamente."; return RedirectToAction(nameof(Index)); }
-            catch { ModelState.AddModelError(string.Empty, "No se pudo actualizar el vuelo."); ViewBag.RutaId = rutaId; ViewBag.OrigenId = origenAeropuertoId; ViewBag.DestinoId = destinoAeropuertoId; ViewBag.AeronaveId = aeronaveId; return View(modelo); }
+            bool correcto = true;
+
+            // ---------------------------------------------
+            // RUTA
+            // ---------------------------------------------
+
+            if (!ObjectId.TryParse(rutaId, out var idRuta))
+            {
+                ModelState.AddModelError(
+                    "rutaId",
+                    "Seleccione una ruta válida.");
+
+                correcto = false;
+            }
+            else
+            {
+                var ruta = await _context.Rutas
+                    .Find(x => x.Id == idRuta)
+                    .FirstOrDefaultAsync();
+
+                if (ruta == null || !ruta.Activa)
+                {
+                    ModelState.AddModelError(
+                        "rutaId",
+                        "La ruta seleccionada no existe o está inactiva.");
+
+                    correcto = false;
+                }
+                else
+                {
+                    modelo.Ruta = new RutaVuelo
+                    {
+                        RutaId = ruta.Id,
+                        TarifaReferencial = ruta.TarifaReferencial,
+                        Origen = new AeropuertoEmbebido
+                        {
+                            AeropuertoId = ruta.Origen.AeropuertoId,
+                            CodigoIATA = ruta.Origen.CodigoIATA,
+                            Nombre = ruta.Origen.Nombre,
+                            Localidad = ruta.Origen.Localidad
+                        },
+                        Destino = new AeropuertoEmbebido
+                        {
+                            AeropuertoId = ruta.Destino.AeropuertoId,
+                            CodigoIATA = ruta.Destino.CodigoIATA,
+                            Nombre = ruta.Destino.Nombre,
+                            Localidad = ruta.Destino.Localidad
+                        }
+                    };
+
+                    // -------------------------------------
+                    // FRECUENCIA
+                    // -------------------------------------
+
+                    if (!int.TryParse(frecuenciaId, out int idFrecuencia))
+                    {
+                        ModelState.AddModelError(
+                            "frecuenciaId",
+                            "Seleccione una frecuencia válida.");
+
+                        correcto = false;
+                    }
+                    else
+                    {
+                        var frecuencia = ruta.Frecuencias?
+                            .FirstOrDefault(x =>
+                                x.IdSql == idFrecuencia && x.Activa);
+
+                        if (frecuencia == null)
+                        {
+                            ModelState.AddModelError(
+                                "frecuenciaId",
+                                "La frecuencia no pertenece a la ruta o está inactiva.");
+
+                            correcto = false;
+                        }
+                        else
+                        {
+                            modelo.Frecuencia = new FrecuenciaVuelo
+                            {
+                                IdSql = frecuencia.IdSql,
+                                DiaSemana = frecuencia.DiaSemana,
+                                HoraSalida = frecuencia.HoraSalida,
+                                HoraLlegada = frecuencia.HoraLlegada
+                            };
+
+                            if (modelo.FechaOperacion != DateTime.MinValue)
+                            {
+                                int diaOperacion =
+                                    ((int)modelo.FechaOperacion.DayOfWeek + 6) % 7 + 1;
+
+                                if (diaOperacion != frecuencia.DiaSemana)
+                                {
+                                    ModelState.AddModelError(
+                                        nameof(modelo.FechaOperacion),
+                                        "La fecha seleccionada no coincide con el día de operación de la frecuencia.");
+
+                                    correcto = false;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------------------------------------------
+            // AERONAVE
+            // ---------------------------------------------
+
+            if (string.IsNullOrWhiteSpace(aeronaveId))
+            {
+                modelo.Aeronave = null;
+            }
+            else if (!ObjectId.TryParse(aeronaveId, out var idAeronave))
+            {
+                ModelState.AddModelError(
+                    "aeronaveId",
+                    "Seleccione una aeronave válida.");
+
+                correcto = false;
+            }
+            else
+            {
+                var aeronave = await _context.Aeronaves
+                    .Find(x => x.Id == idAeronave)
+                    .FirstOrDefaultAsync();
+
+                if (aeronave == null)
+                {
+                    ModelState.AddModelError(
+                        "aeronaveId",
+                        "La aeronave seleccionada no existe.");
+
+                    correcto = false;
+                }
+                else
+                {
+                    // Máximo siete asientos
+                    if (aeronave.Modelo == null ||
+                        aeronave.Modelo.CapacidadAsientos < 1 ||
+                        aeronave.Modelo.CapacidadAsientos > 7 ||
+                        aeronave.Asientos == null ||
+                        aeronave.Asientos.Count > 7 ||
+                        aeronave.Asientos.Count > aeronave.Modelo.CapacidadAsientos)
+                    {
+                        ModelState.AddModelError(
+                            "aeronaveId",
+                            "La configuración de asientos de la aeronave no es válida.");
+
+                        correcto = false;
+                    }
+
+                    modelo.Aeronave = new AeronaveVuelo
+                    {
+                        AeronaveId = aeronave.Id,
+                        Matricula = aeronave.Matricula,
+                        Modelo = aeronave.Modelo?.Nombre ?? "",
+                        Fabricante = aeronave.Modelo?.Fabricante ?? "",
+                        CapacidadAsientos =
+                            aeronave.Modelo?.CapacidadAsientos ?? 0
+                    };
+                }
+            }
+
+            return correcto;
         }
-        [HttpGet] public IActionResult Delete(string id) { if (!ObjectId.TryParse(id, out var oid)) return NotFound(); var d = _context.Vuelos.Find(x => x.Id == oid).FirstOrDefault(); return d == null ? NotFound() : View(d); }
-        [HttpPost, ActionName("Delete"), ValidateAntiForgeryToken] public IActionResult DeleteConfirmed(string id) { if (!ObjectId.TryParse(id, out var oid)) return NotFound(); _context.Vuelos.DeleteOne(x => x.Id == oid); TempData["Mensaje"] = "Vuelo eliminado correctamente."; return RedirectToAction(nameof(Index)); }
+
+        // =====================================================
+        // VALIDACIONES DEL VUELO
+        // =====================================================
+
+        private void ValidarVuelo(Vuelo modelo)
+        {
+            if (modelo.IdSql <= 0)
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.IdSql),
+                    "El código del vuelo debe ser mayor que cero.");
+            }
+
+            if (modelo.FechaOperacion == DateTime.MinValue)
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.FechaOperacion),
+                    "Ingrese una fecha de operación válida.");
+            }
+
+            if (string.IsNullOrWhiteSpace(modelo.Estado))
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.Estado),
+                    "Seleccione el estado del vuelo.");
+            }
+
+            if (modelo.Ruta == null ||
+                modelo.Ruta.RutaId == ObjectId.Empty)
+            {
+                ModelState.AddModelError(
+                    "rutaId",
+                    "Seleccione una ruta.");
+            }
+
+            if (modelo.Frecuencia == null ||
+                modelo.Frecuencia.IdSql <= 0)
+            {
+                ModelState.AddModelError(
+                    "frecuenciaId",
+                    "Seleccione una frecuencia.");
+            }
+        }
+
+        // =====================================================
+        // VERIFICAR ID SQL DUPLICADO
+        // =====================================================
+
+        private async Task<bool> IdSqlDuplicadoAsync(
+            int idSql,
+            ObjectId? vueloActual = null)
+        {
+            var filtro = Builders<Vuelo>.Filter.Eq(
+                x => x.IdSql, idSql);
+
+            if (vueloActual.HasValue)
+            {
+                filtro &= Builders<Vuelo>.Filter.Ne(
+                    x => x.Id, vueloActual.Value);
+            }
+
+            return await _context.Vuelos
+                .Find(filtro)
+                .Limit(1)
+                .AnyAsync();
+        }
+
+        // =====================================================
+        // LISTAR Y BUSCAR
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Index(string? buscar)
+        {
+            var datos = await _context.Vuelos
+                .Find(Builders<Vuelo>.Filter.Empty)
+                .SortByDescending(x => x.FechaOperacion)
+                .ToListAsync();
+
+            if (!string.IsNullOrWhiteSpace(buscar))
+            {
+                buscar = buscar.Trim();
+
+                datos = datos.Where(x =>
+                    x.Estado.Contains(
+                        buscar,
+                        StringComparison.OrdinalIgnoreCase)
+
+                    || (x.Ruta?.Origen?.CodigoIATA ?? "")
+                        .Contains(buscar, StringComparison.OrdinalIgnoreCase)
+
+                    || (x.Ruta?.Destino?.CodigoIATA ?? "")
+                        .Contains(buscar, StringComparison.OrdinalIgnoreCase)
+
+                    || (x.Aeronave?.Matricula ?? "")
+                        .Contains(buscar, StringComparison.OrdinalIgnoreCase)
+
+                    || x.IdSql.ToString().Contains(buscar)
+                ).ToList();
+            }
+
+            ViewBag.Buscar = buscar;
+
+            return View(datos);
+        }
+
+        // =====================================================
+        // DETALLES
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Details(string id)
+        {
+            if (!ObjectId.TryParse(id, out var objectId))
+                return NotFound();
+
+            var dato = await _context.Vuelos
+                .Find(x => x.Id == objectId)
+                .FirstOrDefaultAsync();
+
+            if (dato == null)
+                return NotFound();
+
+            return View(dato);
+        }
+
+        // =====================================================
+        // CREAR - GET
+        // =====================================================
+
+        [Authorize(Roles = "Superusuario,Administrador")]
+        [HttpGet]
+        public async Task<IActionResult> Create()
+        {
+            var modelo = new Vuelo
+            {
+                FechaOperacion = DateTime.Now,
+                Estado = "PROGRAMADO",
+                Ruta = new RutaVuelo(),
+                Frecuencia = new FrecuenciaVuelo()
+            };
+
+            await PrepararListasAsync();
+
+            return View(modelo);
+        }
+
+        // =====================================================
+        // CREAR - POST
+        // =====================================================
+
+        [Authorize(Roles = "Superusuario,Administrador")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(
+            Vuelo modelo,
+            string? rutaId,
+            string? frecuenciaId,
+            string? aeronaveId)
+        {
+            await AsignarDatosAsync(
+                modelo,
+                rutaId,
+                frecuenciaId,
+                aeronaveId);
+
+            ValidarVuelo(modelo);
+
+            if (!ModelState.IsValid)
+            {
+                await PrepararListasAsync(
+                    rutaId, aeronaveId, frecuenciaId);
+
+                return View(modelo);
+            }
+
+            try
+            {
+                if (await IdSqlDuplicadoAsync(modelo.IdSql))
+                {
+                    ModelState.AddModelError(
+                        nameof(modelo.IdSql),
+                        "Ya existe un vuelo con este código.");
+
+                    await PrepararListasAsync(
+                        rutaId, aeronaveId, frecuenciaId);
+
+                    return View(modelo);
+                }
+
+                modelo.Id = ObjectId.GenerateNewId();
+
+                await _context.Vuelos.InsertOneAsync(modelo);
+
+                TempData["Mensaje"] =
+                    "Vuelo creado correctamente.";
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "No se pudo guardar el vuelo.");
+
+                await PrepararListasAsync(
+                    rutaId, aeronaveId, frecuenciaId);
+
+                return View(modelo);
+            }
+        }
+
+        // =====================================================
+        // EDITAR - GET
+        // =====================================================
+
+        [Authorize(Roles = "Superusuario,Administrador")]
+        [HttpGet]
+        public async Task<IActionResult> Edit(string id)
+        {
+            if (!ObjectId.TryParse(id, out var objectId))
+                return NotFound();
+
+            var dato = await _context.Vuelos
+                .Find(x => x.Id == objectId)
+                .FirstOrDefaultAsync();
+
+            if (dato == null)
+                return NotFound();
+
+            await PrepararListasAsync(
+                dato.Ruta?.RutaId.ToString(),
+                dato.Aeronave?.AeronaveId.ToString(),
+                dato.Frecuencia?.IdSql.ToString());
+
+            return View(dato);
+        }
+
+        // =====================================================
+        // EDITAR - POST
+        // =====================================================
+
+        [Authorize(Roles = "Superusuario,Administrador")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(
+            string id,
+            Vuelo modelo,
+            string? rutaId,
+            string? frecuenciaId,
+            string? aeronaveId)
+        {
+            if (!ObjectId.TryParse(id, out var objectId))
+                return NotFound();
+
+            await AsignarDatosAsync(
+                modelo,
+                rutaId,
+                frecuenciaId,
+                aeronaveId);
+
+            ValidarVuelo(modelo);
+
+            if (!ModelState.IsValid)
+            {
+                await PrepararListasAsync(
+                    rutaId, aeronaveId, frecuenciaId);
+
+                return View(modelo);
+            }
+
+            try
+            {
+                if (await IdSqlDuplicadoAsync(
+                    modelo.IdSql, objectId))
+                {
+                    ModelState.AddModelError(
+                        nameof(modelo.IdSql),
+                        "El código pertenece a otro vuelo.");
+
+                    await PrepararListasAsync(
+                        rutaId, aeronaveId, frecuenciaId);
+
+                    return View(modelo);
+                }
+
+                modelo.Id = objectId;
+
+                var resultado = await _context.Vuelos
+                    .ReplaceOneAsync(
+                        x => x.Id == objectId,
+                        modelo);
+
+                if (resultado.MatchedCount == 0)
+                    return NotFound();
+
+                TempData["Mensaje"] =
+                    "Vuelo actualizado correctamente.";
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "No se pudo actualizar el vuelo.");
+
+                await PrepararListasAsync(
+                    rutaId, aeronaveId, frecuenciaId);
+
+                return View(modelo);
+            }
+        }
+
+        // =====================================================
+        // ELIMINAR - GET
+        // =====================================================
+
+        [Authorize(Roles = "Superusuario,Administrador")]
+        [HttpGet]
+        public async Task<IActionResult> Delete(string id)
+        {
+            if (!ObjectId.TryParse(id, out var objectId))
+                return NotFound();
+
+            var dato = await _context.Vuelos
+                .Find(x => x.Id == objectId)
+                .FirstOrDefaultAsync();
+
+            if (dato == null)
+                return NotFound();
+
+            return View(dato);
+        }
+
+        // =====================================================
+        // ELIMINAR - POST
+        // =====================================================
+
+        [Authorize(Roles = "Superusuario,Administrador")]
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(string id)
+        {
+            if (!ObjectId.TryParse(id, out var objectId))
+                return NotFound();
+
+            try
+            {
+                // No eliminar vuelos con asignaciones
+                var tieneAsignaciones = await _context.Asignaciones
+                    .Find(x => x.VueloId == objectId)
+                    .Limit(1)
+                    .AnyAsync();
+
+                if (tieneAsignaciones)
+                {
+                    TempData["Mensaje"] =
+                        "No se puede eliminar el vuelo porque tiene asignaciones registradas.";
+
+                    return RedirectToAction(nameof(Index));
+                }
+
+                var resultado = await _context.Vuelos
+                    .DeleteOneAsync(x => x.Id == objectId);
+
+                if (resultado.DeletedCount == 0)
+                    return NotFound();
+
+                TempData["Mensaje"] =
+                    "Vuelo eliminado correctamente.";
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                TempData["Mensaje"] =
+                    "No se pudo eliminar el vuelo.";
+
+                return RedirectToAction(nameof(Index));
+            }
+        }
     }
 }
