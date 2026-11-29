@@ -1,37 +1,111 @@
 @model IEnumerable<MoldeMVC_Core.Models.Pasajero>
+
 @{
     ViewData["Title"] = "Pasajeros";
+    bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
+    var viajes = ViewBag.ViajesPorPasajero as Dictionary<string, int> ?? new Dictionary<string, int>();
 }
-<div class="container-fluid py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div><h1 class="h3 mb-1">Pasajeros</h1><p class="text-muted mb-0">Administración de registros de MongoDB · colección <code>pasajeros</code></p></div>
-        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Nuevo registro</a>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1>Pasajeros</h1>
+                <p>Consulta y administra los datos de las personas que viajan con Aerolínea VIP.</p>
+            </div>
+            <a asp-action="Create" class="av-btn-primary text-decoration-none">＋ Registrar pasajero</a>
+        </div>
     </div>
-    @if (TempData["Mensaje"] != null) { <div class="alert alert-success alert-dismissible fade show">@TempData["Mensaje"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
-    <div class="card border-0 shadow-sm">
-        <div class="card-body">
-            <form asp-action="Index" method="get" class="row g-2 mb-3">
-                <div class="col-md-6"><input type="search" name="buscar" value="@ViewBag.Buscar" class="form-control" placeholder="Buscar en pasajeros..." /></div>
-                <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Buscar</button></div>
-                <div class="col-auto"><a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a></div>
-            </form>
+
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation">@TempData["Mensaje"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="av-toolbar">
+                <form asp-action="Index" method="get" class="av-search">
+                    <input name="buscar" value="@ViewBag.Buscar" class="form-control av-control"
+                           placeholder="Buscar por nombre, documento o correo..." />
+                    <button class="av-btn-primary" type="submit">Buscar</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Limpiar</a>
+                </form>
+                <span class="av-help">@(Model?.Count() ?? 0) pasajeros</span>
+            </div>
+
             <div class="table-responsive">
-                <table class="table table-hover table-striped align-middle mb-0">
-                    <thead class="table-dark"><tr><th>ID SQL</th><th>Nombres</th><th>Apellidos</th><th>Tipo documento</th><th>Documento</th><th>Correo</th><th class="text-end">Acciones</th></tr></thead>
+                <table class="table av-table">
+                    <thead>
+                        <tr>
+                            <th>Pasajero</th>
+                            <th>Documento</th>
+                            <th>Contacto</th>
+                            <th>Viajes</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                    @if (Model != null && Model.Any()) {
-                        foreach (var item in Model) {
-                            <tr><td>@(item.IdSql)</td><td>@(item.Nombres)</td><td>@(item.Apellidos)</td><td>@(item.TipoDocumento.Codigo)</td><td>@(item.NumeroDocumento)</td><td>@(item.Correo ?? "-")</td><td class="text-end text-nowrap">
-                                <a asp-action="Details" asp-route-id="@item.Id.ToString()" class="btn btn-sm btn-outline-info">Ver</a>
-                                <a asp-action="Edit" asp-route-id="@item.Id.ToString()" class="btn btn-sm btn-outline-primary">Editar</a>
-                                <a asp-action="Delete" asp-route-id="@item.Id.ToString()" class="btn btn-sm btn-outline-danger">Eliminar</a>
-                            </td></tr>
+                        @if (Model?.Any() == true)
+                        {
+                            foreach (var pasajero in Model)
+                            {
+                                viajes.TryGetValue(pasajero.Id.ToString(), out var cantidadViajes);
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@pasajero.Apellidos @pasajero.Nombres</div>
+                                        <div class="av-help">
+                                            @(pasajero.FechaNacimiento.HasValue
+                                                ? "Nacimiento: " + pasajero.FechaNacimiento.Value.ToString("dd/MM/yyyy")
+                                                : "Sin fecha de nacimiento")
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div>@pasajero.NumeroDocumento</div>
+                                        <div class="av-help">@(pasajero.TipoDocumento?.Descripcion ?? "—")</div>
+                                    </td>
+                                    <td>
+                                        <div>@(pasajero.Correo ?? "Sin correo")</div>
+                                        <div class="av-help">@(pasajero.Telefono ?? "Sin teléfono")</div>
+                                    </td>
+                                    <td>
+                                        <span class="av-pill @(cantidadViajes > 0 ? "av-pill-ok" : "")">
+                                            @(cantidadViajes == 1 ? "1 asiento" : $"{cantidadViajes} asientos")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="av-actions">
+                                            <a asp-action="Details" asp-route-id="@pasajero.Id"
+                                               class="av-btn-light text-decoration-none">Ver</a>
+                                            <a asp-action="Edit" asp-route-id="@pasajero.Id"
+                                               class="av-btn-light text-decoration-none">Editar</a>
+                                            @if (admin)
+                                            {
+                                                <a asp-action="Delete" asp-route-id="@pasajero.Id"
+                                                   class="av-btn-light text-decoration-none">Eliminar</a>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
                         }
-                    } else { <tr><td colspan="7" class="text-center text-muted py-4">No existen registros para mostrar.</td></tr> }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="av-empty">No hay pasajeros que coincidan con la búsqueda.</td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
-            <div class="small text-muted mt-3">Registros mostrados: @(Model?.Count() ?? 0)</div>
         </div>
     </div>
 </div>

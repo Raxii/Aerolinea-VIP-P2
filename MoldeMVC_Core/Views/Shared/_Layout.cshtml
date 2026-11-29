@@ -1,4 +1,22 @@
+@{
+    // Roles del usuario actual. El menú se arma una sola vez
+    // con todas las rutas definitivas de las 21 pantallas.
+    bool autenticado = User.Identity?.IsAuthenticated == true;
+    bool esSuperusuario = autenticado && User.IsInRole("Superusuario");
+    bool esAdministrador = autenticado && User.IsInRole("Administrador");
+    bool esPersonalAdmin = esSuperusuario || esAdministrador;
+    bool esCounter = autenticado && !esPersonalAdmin && User.IsInRole("Counter");
+    bool esPasajero = autenticado && !esPersonalAdmin && !esCounter && User.IsInRole("Pasajero");
 
+    // Controlador actual, para resaltar la sección activa del menú.
+    string controladorActual =
+        ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+
+    string Activo(params string[] controladores) =>
+        controladores.Any(c => string.Equals(
+            c, controladorActual, StringComparison.OrdinalIgnoreCase))
+            ? "active" : string.Empty;
+}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -11,211 +29,184 @@
 
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aerolinea-layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/MoldeMVC_Core.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-lg navbar-light av-navbar mb-3">
             <div class="container-fluid">
 
-                <a class="navbar-brand"
+                <a class="navbar-brand av-brand"
                    asp-area=""
                    asp-controller="Home"
                    asp-action="Index">
+                    <span class="av-brand-mark" aria-hidden="true">✈</span>
                     Aerolínea VIP
                 </a>
 
                 <button class="navbar-toggler"
                         type="button"
                         data-bs-toggle="collapse"
-                        data-bs-target=".navbar-collapse"
-                        aria-controls="navbarSupportedContent"
+                        data-bs-target="#menuPrincipal"
+                        aria-controls="menuPrincipal"
                         aria-expanded="false"
                         aria-label="Abrir menú">
                     <span class="navbar-toggler-icon"></span>
                 </button>
 
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                <div id="menuPrincipal" class="navbar-collapse collapse justify-content-between">
 
                     <ul class="navbar-nav flex-grow-1">
 
-                        @if (User.Identity?.IsAuthenticated == true)
+                        <!-- INICIO (pantalla 1) - todos -->
+                        <li class="nav-item">
+                            <a class="nav-link @Activo("Home")"
+                               asp-area=""
+                               asp-controller="Home"
+                               asp-action="Index">
+                                Inicio
+                            </a>
+                        </li>
+
+                        @if (!autenticado)
                         {
-                            <!-- INICIO -->
+                            <!-- ÁREA PÚBLICA (pantallas 5 y 6) -->
                             <li class="nav-item">
-                                <a class="nav-link text-dark"
+                                <a class="nav-link"
                                    asp-area=""
                                    asp-controller="Home"
-                                   asp-action="Index">
-                                    Inicio
+                                   asp-action="Index"
+                                   asp-fragment="buscar">
+                                    Buscar vuelos
+                                </a>
+                            </li>
+                        }
+
+                        @if (esPasajero)
+                        {
+                            <!-- ÁREA DEL CLIENTE -->
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                   asp-area=""
+                                   asp-controller="Reservas"
+                                   asp-action="Create">
+                                    Reservar vuelo
                                 </a>
                             </li>
 
-                            <!-- OPERACIÓN -->
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle text-dark"
+                                <a class="nav-link dropdown-toggle @Activo("Reservas", "Compras", "CheckIn")"
                                    href="#"
                                    role="button"
                                    data-bs-toggle="dropdown"
                                    aria-expanded="false">
-                                    Operación
+                                    Mis viajes
                                 </a>
 
                                 <ul class="dropdown-menu">
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Vuelos"
-                                           asp-action="Index">
-                                            Vuelos
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Rutas"
-                                           asp-action="Index">
-                                            Rutas
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Aeropuertos"
-                                           asp-action="Index">
-                                            Aeropuertos
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Aeronaves"
-                                           asp-action="Index">
-                                            Aeronaves
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Itinerarios"
-                                           asp-action="Index">
-                                            Itinerarios
-                                        </a>
-                                    </li>
-                                </ul>
-                            </li>
-
-                            <!-- COMERCIAL -->
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle text-dark"
-                                   href="#"
-                                   role="button"
-                                   data-bs-toggle="dropdown"
-                                   aria-expanded="false">
-                                    Comercial
-                                </a>
-
-                                <ul class="dropdown-menu">
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Pasajeros"
-                                           asp-action="Index">
-                                            Pasajeros
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Reservas"
-                                           asp-action="Index">
-                                            Reservas
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Asignaciones"
-                                           asp-action="Index">
-                                            Asignaciones
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Compras"
-                                           asp-action="Index">
-                                            Compras
-                                        </a>
-                                    </li>
-                                </ul>
-                            </li>
-
-                            <!-- CONFIGURACIÓN -->
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle text-dark"
-                                   href="#"
-                                   role="button"
-                                   data-bs-toggle="dropdown"
-                                   aria-expanded="false">
-                                    Configuración
-                                </a>
-
-                                <ul class="dropdown-menu">
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="Catalogos"
-                                           asp-action="Index">
-                                            Catálogos
-                                        </a>
-                                    </li>
-
-                                    <li>
-                                        <a class="dropdown-item"
-                                           asp-controller="DatosEmisor"
-                                           asp-action="Index">
-                                            Datos del emisor
-                                        </a>
-                                    </li>
-
-                                    <!-- GESTIÓN DE ROLES - MOD-11 -->
-                                    @if (User.IsInRole("Superusuario") ||
-                                         User.IsInRole("Administrador"))
-                                    {
-                                        <li>
-                                            <hr class="dropdown-divider" />
-                                        </li>
-
-                                        <li>
-                                            <a class="dropdown-item"
-                                               asp-controller="Roles"
-                                               asp-action="Index">
-                                                Gestión de roles
-                                            </a>
-                                        </li>
-
-                                        <li>
-                                            <a class="dropdown-item"
-                                               asp-controller="Roles"
-                                               asp-action="Usuarios">
-                                                Gestión de usuarios
-                                            </a>
-                                        </li>
-                                    }
-
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Reservas" asp-action="Index">Mis reservas</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Compras" asp-action="Index">Mis compras y comprobantes</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="CheckIn" asp-action="Index">Check-in</a></li>
                                 </ul>
                             </li>
                         }
-                        else
+
+                        @if (esCounter)
                         {
-                            <!-- USUARIO NO AUTENTICADO -->
-                            <li class="nav-item">
-                                <a class="nav-link text-dark"
-                                   asp-area="Identity"
-                                   asp-page="/Account/Login">
-                                    No autorizado. Iniciar sesión
+                            <!-- ÁREA DE COUNTER -->
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Reservas", "Pasajeros", "Compras", "CheckIn")"
+                                   href="#"
+                                   role="button"
+                                   data-bs-toggle="dropdown"
+                                   aria-expanded="false">
+                                    Atención
                                 </a>
+
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Reservas" asp-action="Create">Nueva reserva</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Reservas" asp-action="Index">Reservas</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Pasajeros" asp-action="Index">Pasajeros</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Compras" asp-action="Index">Compras</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="CheckIn" asp-action="Index">Check-in</a></li>
+                                </ul>
+                            </li>
+                        }
+
+                        @if (esPersonalAdmin)
+                        {
+                            <!-- ÁREA ADMINISTRATIVA -->
+
+                            <!-- PANEL DEL ADMINISTRADOR (pantalla 17) -->
+                            <li class="nav-item">
+                                <a class="nav-link @Activo("Dashboard")"
+                                   asp-area=""
+                                   asp-controller="Dashboard"
+                                   asp-action="Index">
+                                    Panel
+                                </a>
+                            </li>
+
+                            <!-- OPERACIONES (pantallas 9 a 16 y 20) -->
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Pasajeros", "Reservas", "Asignaciones", "Compras", "CheckIn")"
+                                   href="#"
+                                   role="button"
+                                   data-bs-toggle="dropdown"
+                                   aria-expanded="false">
+                                    Operaciones
+                                </a>
+
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Pasajeros" asp-action="Index">Pasajeros</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Reservas" asp-action="Index">Reservas</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Asignaciones" asp-action="Index">Asignaciones</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Compras" asp-action="Index">Compras</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="CheckIn" asp-action="Index">Check-in</a></li>
+                                </ul>
+                            </li>
+
+                            <!-- FLOTA Y RUTAS (pantallas 18 y 19) -->
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Vuelos", "Itinerarios", "Rutas", "Aeropuertos", "Aeronaves")"
+                                   href="#"
+                                   role="button"
+                                   data-bs-toggle="dropdown"
+                                   aria-expanded="false">
+                                    Flota y rutas
+                                </a>
+
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Vuelos" asp-action="Index">Vuelos</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Itinerarios" asp-action="Index">Itinerarios</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Rutas" asp-action="Index">Rutas</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Aeropuertos" asp-action="Index">Aeropuertos</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Aeronaves" asp-action="Index">Aeronaves</a></li>
+                                </ul>
+                            </li>
+
+                            <!-- ADMINISTRACIÓN (pantallas 20 y 21, MOD-11) -->
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Activo("Reportes", "Catalogos", "DatosEmisor", "Roles")"
+                                   href="#"
+                                   role="button"
+                                   data-bs-toggle="dropdown"
+                                   aria-expanded="false">
+                                    Administración
+                                </a>
+
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Reportes" asp-action="Index">Reportes</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Catalogos" asp-action="Index">Catálogos</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="DatosEmisor" asp-action="Index">Datos del emisor</a></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li><h6 class="dropdown-header">Usuarios y roles</h6></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Roles" asp-action="Index">Gestión de roles</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Roles" asp-action="Usuarios">Gestión de usuarios</a></li>
+                                </ul>
                             </li>
                         }
 
@@ -237,7 +228,7 @@
     </div>
 
     <!-- PIE DE PÁGINA -->
-    <footer class="border-top footer text-muted">
+    <footer class="border-top footer av-footer">
         <div class="container">
             &copy; 2026 - Aerolínea VIP - ASP.NET Core MVC y MongoDB
         </div>
