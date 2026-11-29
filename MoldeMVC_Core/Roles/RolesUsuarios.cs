@@ -80,7 +80,7 @@ namespace MoldeMVC_Core.Roles
                 // Buscar el usuario creado anteriormente con el correo
                 if (usuario == null)
                 {
-                    usuario = await userManager.FindByNameAsync(
+                    usuario = await userManager.FindByEmailAsync(
                         item.Correo);
 
                     // Actualizar el nombre sin eliminar la cuenta

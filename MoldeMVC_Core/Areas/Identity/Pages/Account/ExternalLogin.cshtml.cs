@@ -1,6 +1,7 @@
 
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
+
 #nullable disable
 
 using Microsoft.AspNetCore.Authorization;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
+
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -59,9 +61,11 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
         public class InputModel
         {
             //************** NOMBRE DE USUARIO **********************
+
             [Required]
             [Display(Name = "Usuario")]
             public string UserName { get; set; }
+
             //********************************************************
 
             [Required]
@@ -71,6 +75,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
         }
 
         //************** INICIO DE LOGIN FEDERADO *******************
+
         public IActionResult OnGet()
         {
             return RedirectToPage("./Login");
@@ -92,9 +97,11 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
 
             return new ChallengeResult(provider, properties);
         }
+
         //***********************************************************
 
         //************** RESPUESTA DE GOOGLE O MICROSOFT ************
+
         public async Task<IActionResult> OnGetCallbackAsync(
             string returnUrl = null,
             string remoteError = null)
@@ -125,6 +132,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
             }
 
             // Intentar iniciar sesión si ya tiene una cuenta vinculada
+
             var result =
                 await _signInManager.ExternalLoginSignInAsync(
                     info.LoginProvider,
@@ -148,10 +156,12 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
             }
 
             // Si es un usuario nuevo, mostrar el formulario
+
             ReturnUrl = returnUrl;
             ProviderDisplayName = info.ProviderDisplayName;
 
             // Obtener nombre y correo del proveedor
+
             var email =
                 info.Principal.FindFirstValue(ClaimTypes.Email);
 
@@ -168,9 +178,11 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
 
             return Page();
         }
+
         //***********************************************************
 
         //************** REGISTRO MEDIANTE GOOGLE O MICROSOFT ********
+
         public async Task<IActionResult> OnPostConfirmationAsync(
             string returnUrl = null)
         {
@@ -191,26 +203,53 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
 
             if (ModelState.IsValid)
             {
+                //************************************************
+                // VERIFICAR SI EL CORREO YA ESTA REGISTRADO
+                //************************************************
+
+                var usuarioExistente =
+                    await _userManager.FindByEmailAsync(Input.Email);
+
+                if (usuarioExistente != null)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "Este correo ya está registrado. Inicie sesión con su cuenta.");
+
+                    ProviderDisplayName = info.ProviderDisplayName;
+                    ReturnUrl = returnUrl;
+
+                    return Page();
+                }
+
+                //************************************************
+                // CREAR NUEVO USUARIO
+                //************************************************
+
                 var user = CreateUser();
 
                 // Guardar nombre de usuario personalizado
+
                 await _userStore.SetUserNameAsync(
                     user,
                     Input.UserName,
                     CancellationToken.None);
 
                 // Guardar correo electrónico
+
                 await _emailStore.SetEmailAsync(
                     user,
                     Input.Email,
                     CancellationToken.None);
 
                 // Crear usuario en ASP.NET Core Identity
+
                 var result = await _userManager.CreateAsync(user);
 
                 if (result.Succeeded)
                 {
                     // Vincular la cuenta con Google o Microsoft
+
                     result = await _userManager.AddLoginAsync(
                         user,
                         info);
@@ -220,6 +259,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
                         //************************************************
                         // ASIGNAR AUTOMATICAMENTE EL ROL PASAJERO
                         //************************************************
+
                         var resultadoRol =
                             await _userManager.AddToRoleAsync(
                                 user,
@@ -228,6 +268,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
                         if (!resultadoRol.Succeeded)
                         {
                             // Evitar dejar la nueva cuenta sin rol
+
                             await _userManager.DeleteAsync(user);
 
                             foreach (var error in resultadoRol.Errors)
@@ -244,6 +285,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
 
                             return Page();
                         }
+
                         //************************************************
 
                         _logger.LogInformation(
@@ -295,6 +337,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
 
                     // Si no se pudo vincular el proveedor,
                     // evitar dejar una cuenta incompleta.
+
                     await _userManager.DeleteAsync(user);
                 }
 
@@ -311,6 +354,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
 
             return Page();
         }
+
         //***********************************************************
 
         private IdentityUser CreateUser()
