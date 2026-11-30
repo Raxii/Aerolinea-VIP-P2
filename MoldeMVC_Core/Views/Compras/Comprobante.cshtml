@@ -1,0 +1,73 @@
+@model MoldeMVC_Core.Models.Compra
+@using MoldeMVC_Core.Controllers
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Comprobante";
+    var reserva = ViewBag.Reserva as Reserva;
+    var comprobante = ViewBag.Comprobante as ComprobanteCompra;
+    var pago = ViewBag.PagoAprobado as PagoCompra;
+    var emisor = ViewBag.Emisor as DatosEmisor;
+    var asignaciones = ViewBag.Asignaciones as IEnumerable<Asignacion> ?? Enumerable.Empty<Asignacion>();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/compras.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="d-flex flex-wrap gap-2 mb-3 no-imprimir">
+        <button type="button" class="av-btn-primary" onclick="window.print()">Imprimir o guardar en PDF</button>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="av-btn-light text-decoration-none">Volver a la compra</a>
+    </div>
+
+    <article class="av-card comprobante">
+        <div class="av-card-body p-4 p-md-5">
+            <div class="comprobante-cabecera">
+                <div>
+                    <div class="comprobante-marca">✈ @(emisor?.NombreComercial ?? "Aerolínea VIP")</div>
+                    <div class="av-help">@emisor?.Identificacion</div>
+                    <div class="av-help">@emisor?.Direccion</div>
+                    @if (!string.IsNullOrWhiteSpace(emisor?.Telefono) || !string.IsNullOrWhiteSpace(emisor?.Correo))
+                    {
+                        <div class="av-help">@emisor?.Telefono @emisor?.Correo</div>
+                    }
+                </div>
+                <div class="text-md-end">
+                    <div class="comprobante-tipo">@ComprasController.NombreTipoComprobante(comprobante?.Tipo)</div>
+                    <div class="comprobante-numero">@comprobante?.Numero</div>
+                    <div class="av-help">Emitido: @comprobante?.FechaEmision.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                    <span class="av-pill @(comprobante?.Estado == "EMITIDO" ? "av-pill-ok" : "av-pill-off")">@comprobante?.Estado</span>
+                </div>
+            </div>
+
+            <div class="row g-3 my-4">
+                <div class="col-md-4">
+                    <div class="av-detail-label">Reserva</div>
+                    <div class="av-detail-value">@reserva?.CodigoReserva</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="av-detail-label">Estado de la compra</div>
+                    <div class="av-detail-value">@Model.Estado</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="av-detail-label">Forma de pago</div>
+                    <div class="av-detail-value">@(pago == null ? "Sin pago aprobado" : $"{pago.MarcaTarjeta} •••• {pago.UltimosCuatroDigitos}")</div>
+                    <div class="av-help">@pago?.CodigoOperacion</div>
+                </div>
+            </div>
+
+            <partial name="_ItemsReserva" model="asignaciones" />
+
+            <div class="compra-total">
+                <span>Total</span>
+                <strong>$ @Model.Importe.ToString("N2") @Model.Moneda</strong>
+            </div>
+
+            <p class="comprobante-leyenda">
+                @(emisor?.LeyendaComprobante ?? "Comprobante académico de una operación simulada. No constituye factura tributaria.")
+            </p>
+        </div>
+    </article>
+</div>

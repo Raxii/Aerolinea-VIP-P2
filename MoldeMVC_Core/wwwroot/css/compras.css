@@ -1,0 +1,95 @@
+/* Compras, pagos y comprobantes - paleta definitiva de Aerolínea VIP */
+
+.compra-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--av-border, #D9E0E6);
+    border-radius: 12px;
+    background: var(--av-head, #E7EBEF);
+    color: var(--av-text, #34414C);
+    font-weight: 700;
+}
+
+.compra-total strong {
+    font-size: 1.35rem;
+}
+
+.compra-resultado {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 2rem;
+    font-weight: 800;
+}
+
+.compra-resultado-ok {
+    background: #E5F1EA;
+    color: #286342;
+}
+
+.compra-resultado-pendiente {
+    background: #F2E8E8;
+    color: #874343;
+}
+
+.comprobante-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 2px solid var(--av-head, #E7EBEF);
+}
+
+.comprobante-marca {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--av-text, #34414C);
+}
+
+.comprobante-tipo {
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-size: .8rem;
+    font-weight: 800;
+    color: #71808D;
+}
+
+.comprobante-numero {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--av-text, #34414C);
+}
+
+.comprobante-leyenda {
+    margin: 1.5rem 0 0;
+    padding: .9rem 1rem;
+    border-radius: 10px;
+    background: var(--av-row, #F6F8FA);
+    color: #596875;
+    font-size: .86rem;
+}
+
+/* Impresión del comprobante: solo se imprime el documento. */
+@media print {
+    header, footer, .no-imprimir {
+        display: none !important;
+    }
+
+    body {
+        margin: 0;
+        background: #FFFFFF;
+    }
+
+    .comprobante {
+        box-shadow: none !important;
+        border: 1px solid #D9E0E6;
+    }
+}
