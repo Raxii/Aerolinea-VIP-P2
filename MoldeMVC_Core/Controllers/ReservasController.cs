@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -42,20 +43,67 @@ namespace MoldeMVC_Core.Controllers
                    reserva.UsuarioId == UsuarioActual();
         }
 
+        // Las fechas y horas de operación de los vuelos se interpretan en hora de Ecuador.
+        // Las fechas de creación/expiración de reservas continúan almacenándose en UTC.
+        private static DateTime AhoraEcuador()
+        {
+            foreach (var zona in new[] { "America/Guayaquil", "SA Pacific Standard Time" })
+            {
+                try
+                {
+                    var zonaHoraria = TimeZoneInfo.FindSystemTimeZoneById(zona);
+                    return DateTime.SpecifyKind(
+                        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zonaHoraria),
+                        DateTimeKind.Unspecified);
+                }
+                catch (TimeZoneNotFoundException) { }
+                catch (InvalidTimeZoneException) { }
+            }
+
+            return DateTime.SpecifyKind(DateTime.UtcNow.AddHours(-5), DateTimeKind.Unspecified);
+        }
+
+        private static DateTime? ObtenerSalidaLocal(Vuelo vuelo)
+        {
+            if (vuelo.FechaOperacion == DateTime.MinValue ||
+                !TimeSpan.TryParse(vuelo.Frecuencia?.HoraSalida, CultureInfo.InvariantCulture, out var horaSalida))
+                return null;
+
+            return DateTime.SpecifyKind(
+                vuelo.FechaOperacion.Date.Add(horaSalida),
+                DateTimeKind.Unspecified);
+        }
+
         private async Task<List<Vuelo>> ObtenerVuelosReservablesAsync()
         {
+            var ahora = AhoraEcuador();
             var vuelos = await _context.Vuelos
                 .Find(Builders<Vuelo>.Filter.Empty)
                 .SortBy(v => v.FechaOperacion)
                 .ToListAsync();
 
-            var hoyUtc = DateTime.UtcNow.Date;
+            vuelos = vuelos.Where(v => VueloAdmiteReservas(v, ahora)).ToList();
+            var aeronaveIds = vuelos
+                .Where(v => v.Aeronave != null && v.Aeronave.AeronaveId != ObjectId.Empty)
+                .Select(v => v.Aeronave!.AeronaveId)
+                .Distinct()
+                .ToList();
 
+            if (aeronaveIds.Count == 0)
+                return new List<Vuelo>();
+
+            var aeronaves = await _context.Aeronaves
+                .Find(Builders<Aeronave>.Filter.In(a => a.Id, aeronaveIds))
+                .ToListAsync();
+            var aeronavesPorId = aeronaves.ToDictionary(a => a.Id);
+
+            // Solo se ofrecen vuelos cuya aeronave real está operativa (ACTIVA o
+            // DISPONIBLE, por compatibilidad con datos existentes) y tiene una
+            // distribución de asientos válida para la capacidad guardada en el vuelo.
             return vuelos
-                .Where(v =>
-                    v.FechaOperacion.Date >= hoyUtc &&
-                    (v.Estado == "PROGRAMADO" || v.Estado == "CONFIRMADO") &&
-                    v.Aeronave != null)
+                .Where(v => v.Aeronave != null &&
+                            aeronavesPorId.TryGetValue(v.Aeronave.AeronaveId, out var aeronave) &&
+                            AeronaveAdmiteReservas(v, aeronave))
                 .ToList();
         }
 
@@ -69,23 +117,152 @@ namespace MoldeMVC_Core.Controllers
                 .FirstOrDefaultAsync();
         }
 
-        private static bool VueloAdmiteReservas(Vuelo vuelo)
+        private static bool VueloAdmiteReservas(Vuelo vuelo, DateTime? ahora = null)
         {
-            return (vuelo.Estado == "PROGRAMADO" || vuelo.Estado == "CONFIRMADO") &&
-                   vuelo.FechaOperacion.Date >= DateTime.UtcNow.Date &&
-                   vuelo.Aeronave != null;
+            if (!string.Equals(vuelo.Estado, "PROGRAMADO", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(vuelo.Estado, "CONFIRMADO", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var salida = ObtenerSalidaLocal(vuelo);
+            return salida.HasValue && salida.Value > (ahora ?? AhoraEcuador());
+        }
+
+        private static bool AeronaveEstaOperativa(Aeronave aeronave)
+        {
+            // ACTIVA es el estado usado por el CRUD actual. DISPONIBLE se admite
+            // también por compatibilidad con documentos existentes de versiones previas.
+            return string.Equals(aeronave.Estado, "ACTIVA", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(aeronave.Estado, "DISPONIBLE", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool AeronaveAdmiteReservas(Vuelo vuelo, Aeronave aeronave)
+        {
+            if (!AeronaveEstaOperativa(aeronave))
+                return false;
+
+            if (!aeronave.DistribucionAsientosValida())
+                return false;
+
+            int capacidadVuelo = vuelo.Aeronave?.CapacidadAsientos ?? 0;
+            if (capacidadVuelo <= 0)
+                capacidadVuelo = aeronave.Modelo.CapacidadAsientos;
+
+            return capacidadVuelo > 0 &&
+                   capacidadVuelo <= 7 &&
+                   aeronave.Modelo.CapacidadAsientos == capacidadVuelo &&
+                   aeronave.Asientos.Count == capacidadVuelo &&
+                   aeronave.Asientos.All(a =>
+                       string.Equals(a.Lado, "I", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(a.Lado, "D", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Expira de forma lógica una reserva y libera sus asignaciones pendientes.
+        // Las actualizaciones condicionales evitan liberar asientos si Compras ya confirmó la reserva.
+        private async Task<bool> ProcesarExpiracionAsync(Reserva reserva)
+        {
+            if (reserva.Estado == "PENDIENTE" &&
+                reserva.FechaExpiracion.HasValue &&
+                reserva.FechaExpiracion.Value <= DateTime.UtcNow)
+            {
+                var resultado = await _context.Reservas.UpdateOneAsync(
+                    r => r.Id == reserva.Id && r.Estado == "PENDIENTE",
+                    Builders<Reserva>.Update.Set(r => r.Estado, "EXPIRADA"));
+
+                if (resultado.ModifiedCount > 0)
+                {
+                    reserva.Estado = "EXPIRADA";
+                }
+                else
+                {
+                    var estadoActual = await _context.Reservas
+                        .Find(r => r.Id == reserva.Id)
+                        .FirstOrDefaultAsync();
+
+                    if (estadoActual != null)
+                    {
+                        reserva.Estado = estadoActual.Estado;
+                        reserva.FechaExpiracion = estadoActual.FechaExpiracion;
+                    }
+                }
+            }
+
+            // Reparación segura de estados si una operación anterior quedó a medias.
+            // Solo se modifican asignaciones que todavía siguen PENDIENTES.
+            if (reserva.Estado == "EXPIRADA")
+            {
+                await _context.Asignaciones.UpdateManyAsync(
+                    a => a.ReservaId == reserva.Id && a.Estado == "PENDIENTE",
+                    Builders<Asignacion>.Update.Set(a => a.Estado, "LIBERADA"));
+            }
+            else if (reserva.Estado == "CANCELADA")
+            {
+                await _context.Asignaciones.UpdateManyAsync(
+                    a => a.ReservaId == reserva.Id && a.Estado == "PENDIENTE",
+                    Builders<Asignacion>.Update.Set(a => a.Estado, "CANCELADA"));
+            }
+            else if (reserva.Estado == "CONFIRMADA")
+            {
+                await _context.Asignaciones.UpdateManyAsync(
+                    a => a.ReservaId == reserva.Id && a.Estado == "PENDIENTE",
+                    Builders<Asignacion>.Update.Set(a => a.Estado, "CONFIRMADA"));
+            }
+
+            return reserva.Estado == "EXPIRADA";
+        }
+
+        private async Task ProcesarExpiracionesAsync(IEnumerable<Reserva> reservas)
+        {
+            foreach (var reserva in reservas)
+                await ProcesarExpiracionAsync(reserva);
         }
 
         private async Task<Dictionary<int, string>> ObtenerEstadosAsientosAsync(ObjectId vueloId)
         {
+            // Primero se procesan las reservas pendientes vencidas de este vuelo.
+            var pendientes = await _context.Asignaciones
+                .Find(a => a.VueloId == vueloId && a.Estado == "PENDIENTE")
+                .ToListAsync();
+
+            if (pendientes.Count > 0)
+            {
+                var reservaIds = pendientes.Select(a => a.ReservaId).Distinct().ToList();
+                var reservasPendientes = await _context.Reservas
+                    .Find(r => reservaIds.Contains(r.Id))
+                    .ToListAsync();
+
+                var reservasPorId = reservasPendientes.ToDictionary(r => r.Id);
+                foreach (var reservaId in reservaIds)
+                {
+                    if (reservasPorId.TryGetValue(reservaId, out var reserva))
+                    {
+                        await ProcesarExpiracionAsync(reserva);
+                    }
+                    else
+                    {
+                        // Una asignación sin reserva padre es inconsistente y no debe
+                        // bloquear permanentemente un asiento.
+                        await _context.Asignaciones.UpdateManyAsync(
+                            a => a.ReservaId == reservaId && a.Estado == "PENDIENTE",
+                            Builders<Asignacion>.Update.Set(a => a.Estado, "LIBERADA"));
+                    }
+                }
+            }
+
+            // Se respetan los catálogos existentes y se garantizan los dos estados
+            // centrales del flujo de reserva, sin exigir crear ni modificar documentos.
             var estadosQueOcupan = await _context.Catalogos
                 .Find(c => c.Tipo == "EstadoAsignacion" && c.OcupaInventario == true)
                 .Project(c => c.Codigo)
                 .ToListAsync();
 
-            if (estadosQueOcupan.Count == 0)
-                throw new InvalidOperationException(
-                    "No existen estados de asignación que ocupen inventario en la colección catalogos.");
+            estadosQueOcupan = estadosQueOcupan
+                .Where(c => !string.IsNullOrWhiteSpace(c) &&
+                            !new[] { "CANCELADA", "LIBERADA", "ANULADA", "EXPIRADA" }
+                                .Contains(c, StringComparer.OrdinalIgnoreCase))
+                .Append("PENDIENTE")
+                .Append("CONFIRMADA")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
             var filtro = Builders<Asignacion>.Filter.And(
                 Builders<Asignacion>.Filter.Eq(a => a.VueloId, vueloId),
@@ -93,52 +270,21 @@ namespace MoldeMVC_Core.Controllers
 
             var asignaciones = await _context.Asignaciones.Find(filtro).ToListAsync();
 
-            // Las reservas pendientes vencidas liberan sus asientos sin borrar documentos.
-            var pendientes = asignaciones
-                .Where(a => a.Estado == "PENDIENTE")
-                .ToList();
-
-            if (pendientes.Count > 0)
-            {
-                var reservaIds = pendientes.Select(a => a.ReservaId).Distinct().ToList();
-                var reservas = await _context.Reservas
-                    .Find(r => reservaIds.Contains(r.Id))
-                    .ToListAsync();
-
-                var vencidas = reservas.Where(r =>
-                    r.Estado == "PENDIENTE" &&
-                    r.FechaExpiracion.HasValue &&
-                    r.FechaExpiracion.Value <= DateTime.UtcNow).ToList();
-
-                foreach (var reserva in vencidas)
-                {
-                    await _context.Asignaciones.UpdateManyAsync(
-                        a => a.ReservaId == reserva.Id && a.Estado == "PENDIENTE",
-                        Builders<Asignacion>.Update.Set(a => a.Estado, "LIBERADA"));
-
-                    await _context.Reservas.UpdateOneAsync(
-                        r => r.Id == reserva.Id,
-                        Builders<Reserva>.Update.Set(r => r.Estado, "EXPIRADA"));
-                }
-
-                var idsVencidos = vencidas.Select(r => r.Id).ToHashSet();
-                asignaciones = asignaciones
-                    .Where(a => !idsVencidos.Contains(a.ReservaId))
-                    .ToList();
-            }
-
             return asignaciones
                 .GroupBy(a => a.NumeroAsiento)
                 .ToDictionary(
                     g => g.Key,
-                    g => g.Any(a => a.Estado == "CONFIRMADA") ? "OCUPADO" : "RESERVADO");
+                    g => g.Any(a => string.Equals(a.Estado, "CONFIRMADA", StringComparison.OrdinalIgnoreCase))
+                        ? "OCUPADO"
+                        : "RESERVADO");
         }
 
         private async Task CargarFormularioAsync(
             string? vueloSeleccionado = null,
             List<int>? asientosSeleccionados = null,
             List<Pasajero>? pasajerosFormulario = null,
-            List<string>? pasajerosSeleccionados = null)
+            List<string>? pasajerosSeleccionados = null,
+            int cantidadPasajeros = 1)
         {
             ViewBag.Vuelos = await ObtenerVuelosReservablesAsync();
             ViewBag.PasajerosRegistrados = await _context.Pasajeros
@@ -152,6 +298,7 @@ namespace MoldeMVC_Core.Controllers
                 .ToListAsync();
 
             ViewBag.VueloSeleccionado = vueloSeleccionado ?? string.Empty;
+            ViewBag.CantidadPasajeros = Math.Clamp(cantidadPasajeros, 1, 7);
             ViewBag.AsientosSeleccionadosJson = JsonSerializer.Serialize(
                 asientosSeleccionados ?? new List<int>(), JsonOptions);
             ViewBag.PasajerosSeleccionadosJson = JsonSerializer.Serialize(
@@ -223,6 +370,8 @@ namespace MoldeMVC_Core.Controllers
                 .SortByDescending(r => r.FechaCreacion)
                 .ToListAsync();
 
+            await ProcesarExpiracionesAsync(reservas);
+
             if (!string.IsNullOrWhiteSpace(buscar))
             {
                 string termino = buscar.Trim();
@@ -248,9 +397,9 @@ namespace MoldeMVC_Core.Controllers
         // GET: Reservas/Create
         [Authorize(Roles = "Superusuario,Administrador,Counter,Pasajero")]
         [HttpGet]
-        public async Task<IActionResult> Create(string? vueloId)
+        public async Task<IActionResult> Create(string? vueloId, int cantidadPasajeros = 1)
         {
-            await CargarFormularioAsync(vueloId);
+            await CargarFormularioAsync(vueloId, cantidadPasajeros: cantidadPasajeros);
             return View(new Reserva());
         }
 
@@ -266,22 +415,20 @@ namespace MoldeMVC_Core.Controllers
                 .FirstOrDefaultAsync();
 
             if (vuelo == null || !VueloAdmiteReservas(vuelo))
-                return BadRequest(new { mensaje = "Este vuelo no admite nuevas reservas." });
+                return BadRequest(new { mensaje = "Este vuelo ya salió, no está programado o no admite nuevas reservas." });
 
             var aeronave = await ObtenerAeronaveRealAsync(vuelo);
             if (aeronave == null)
                 return BadRequest(new { mensaje = "No se encontró la aeronave asociada al vuelo." });
 
-            if (aeronave.Estado == "NO_DISPONIBLE")
-                return BadRequest(new { mensaje = "La aeronave está marcada como no disponible." });
+            if (!AeronaveEstaOperativa(aeronave))
+                return BadRequest(new { mensaje = $"La aeronave {aeronave.Matricula} no está operativa. Estado actual: {aeronave.Estado}." });
 
-            var capacidad = vuelo.Aeronave?.CapacidadAsientos ?? aeronave.Modelo.CapacidadAsientos;
-            if (capacidad <= 0 || capacidad > 7 || aeronave.Asientos == null ||
-                aeronave.Asientos.Count == 0 || aeronave.Asientos.Count != capacidad)
+            if (!AeronaveAdmiteReservas(vuelo, aeronave))
             {
                 return BadRequest(new
                 {
-                    mensaje = "La configuración de asientos de esta aeronave está incompleta o no coincide con su capacidad. Revisa el documento de aeronave en MongoDB."
+                    mensaje = "La configuración de asientos de esta aeronave no coincide con su capacidad o está incompleta. Revisa el documento de aeronave en MongoDB."
                 });
             }
 
@@ -386,39 +533,40 @@ namespace MoldeMVC_Core.Controllers
                         .FirstOrDefaultAsync();
 
                     if (vuelo == null || !VueloAdmiteReservas(vuelo))
-                        ModelState.AddModelError("vueloId", "El vuelo ya no está disponible para reservar.");
+                    {
+                        ModelState.AddModelError("vueloId", "El vuelo ya salió, no está programado o ya no admite reservas.");
+                    }
                     else
                     {
                         aeronave = await ObtenerAeronaveRealAsync(vuelo);
-                        if (aeronave == null || aeronave.Estado == "NO_DISPONIBLE")
-                            ModelState.AddModelError("vueloId", "No se encontró una aeronave disponible para este vuelo.");
+                        if (aeronave == null)
+                        {
+                            ModelState.AddModelError("vueloId", "No se encontró la aeronave asociada al vuelo.");
+                        }
+                        else if (!AeronaveAdmiteReservas(vuelo, aeronave))
+                        {
+                            ModelState.AddModelError("vueloId", "La aeronave no está operativa (ACTIVA/DISPONIBLE) o su distribución de asientos no coincide con la capacidad programada.");
+                        }
                         else
                         {
-                            int capacidad = vuelo.Aeronave?.CapacidadAsientos ?? aeronave.Modelo.CapacidadAsientos;
-                            if (capacidad <= 0 || capacidad > 7 || aeronave.Asientos == null ||
-                                aeronave.Asientos.Count != capacidad)
-                                ModelState.AddModelError("vueloId", "La distribución de asientos de la aeronave no coincide con su capacidad.");
-                            else
+                            if (cantidadPasajeros > aeronave.Asientos.Count)
+                                ModelState.AddModelError("cantidadPasajeros", "La cantidad supera los asientos configurados en la aeronave.");
+
+                            var numerosValidos = aeronave.Asientos.Select(a => a.NumeroAsiento).ToHashSet();
+                            if (asientosSeleccionados.Any(n => !numerosValidos.Contains(n)))
+                                ModelState.AddModelError("asientosSeleccionados", "Uno o más asientos no pertenecen a la aeronave seleccionada.");
+
+                            try
                             {
-                                if (cantidadPasajeros > aeronave.Asientos.Count)
-                                    ModelState.AddModelError("cantidadPasajeros", "La cantidad supera los asientos configurados en la aeronave.");
-
-                                var numerosValidos = aeronave.Asientos.Select(a => a.NumeroAsiento).ToHashSet();
-                                if (asientosSeleccionados.Any(n => !numerosValidos.Contains(n)))
-                                    ModelState.AddModelError("asientosSeleccionados", "Uno o más asientos no pertenecen a la aeronave seleccionada.");
-
-                                try
-                                {
-                                    estadosAsientos = await ObtenerEstadosAsientosAsync(vuelo.Id);
-                                }
-                                catch (InvalidOperationException ex)
-                                {
-                                    ModelState.AddModelError(string.Empty, ex.Message);
-                                }
-
-                                if (asientosSeleccionados.Any(n => estadosAsientos.ContainsKey(n)))
-                                    ModelState.AddModelError("asientosSeleccionados", "Uno o más asientos acaban de ser reservados por otra persona. Actualiza el mapa y vuelve a elegir.");
+                                estadosAsientos = await ObtenerEstadosAsientosAsync(vuelo.Id);
                             }
+                            catch (InvalidOperationException ex)
+                            {
+                                ModelState.AddModelError(string.Empty, ex.Message);
+                            }
+
+                            if (asientosSeleccionados.Any(n => estadosAsientos.ContainsKey(n)))
+                                ModelState.AddModelError("asientosSeleccionados", "Uno o más asientos acaban de ser reservados por otra persona. Actualiza el mapa y vuelve a elegir.");
                         }
                     }
                 }
@@ -489,7 +637,7 @@ namespace MoldeMVC_Core.Controllers
                         ModelState.AddModelError($"pasajeros[{i}].Nombres", $"Ingresa los nombres del pasajero {i + 1}.");
                     if (string.IsNullOrWhiteSpace(nuevo.Apellidos))
                         ModelState.AddModelError($"pasajeros[{i}].Apellidos", $"Ingresa los apellidos del pasajero {i + 1}.");
-                    if (nuevo.FechaNacimiento.HasValue && nuevo.FechaNacimiento.Value.Date > DateTime.UtcNow.Date)
+                    if (nuevo.FechaNacimiento.HasValue && nuevo.FechaNacimiento.Value.Date > AhoraEcuador().Date)
                         ModelState.AddModelError($"pasajeros[{i}].FechaNacimiento", "La fecha de nacimiento no puede ser futura.");
 
                     if (tipoEncontrado != null)
@@ -525,7 +673,7 @@ namespace MoldeMVC_Core.Controllers
 
                 if (!ModelState.IsValid || vuelo == null || aeronave == null)
                 {
-                    await CargarFormularioAsync(vueloId, asientosSeleccionados, pasajeros, pasajerosSeleccionados);
+                    await CargarFormularioAsync(vueloId, asientosSeleccionados, pasajeros, pasajerosSeleccionados, cantidadPasajeros);
                     return View(new Reserva());
                 }
 
@@ -603,7 +751,7 @@ namespace MoldeMVC_Core.Controllers
                 }
 
                 ModelState.AddModelError(string.Empty, "MongoDB no pudo completar la reserva. No se confirmó la operación; revisa los datos e inténtalo nuevamente.");
-                await CargarFormularioAsync(vueloId, asientosSeleccionados, pasajeros, pasajerosSeleccionados);
+                await CargarFormularioAsync(vueloId, asientosSeleccionados, pasajeros, pasajerosSeleccionados, cantidadPasajeros);
                 return View(new Reserva());
             }
             finally
@@ -629,6 +777,8 @@ namespace MoldeMVC_Core.Controllers
             if (!PuedeConsultarReserva(reserva))
                 return Forbid();
 
+            await ProcesarExpiracionAsync(reserva);
+
             var asignaciones = await _context.Asignaciones
                 .Find(a => a.ReservaId == reserva.Id)
                 .SortBy(a => a.NumeroAsiento)
@@ -650,6 +800,9 @@ namespace MoldeMVC_Core.Controllers
             ViewBag.Aeronave = vuelos.FirstOrDefault() == null
                 ? null
                 : await ObtenerAeronaveRealAsync(vuelos.First());
+            ViewBag.EstadosAsientos = vuelos.FirstOrDefault() == null
+                ? new Dictionary<int, string>()
+                : await ObtenerEstadosAsientosAsync(vuelos.First().Id);
             ViewBag.Total = asignaciones.Sum(a => a.ImporteTramo);
 
             return View(reserva);
@@ -673,28 +826,47 @@ namespace MoldeMVC_Core.Controllers
             if (!PuedeConsultarReserva(reserva))
                 return Forbid();
 
-            if (reserva.Estado != "PENDIENTE")
-            {
-                TempData["Error"] = "Solo se pueden cancelar reservas pendientes de compra.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
             await BookingGate.WaitAsync();
             try
             {
+                // Se vuelve a leer después de adquirir el bloqueo y se procesa la expiración.
+                reserva = await _context.Reservas
+                    .Find(r => r.Id == oid)
+                    .FirstOrDefaultAsync();
+
+                if (reserva == null)
+                    return NotFound();
+
+                await ProcesarExpiracionAsync(reserva);
+
+                if (reserva.Estado != "PENDIENTE")
+                {
+                    TempData["Error"] = reserva.Estado == "EXPIRADA"
+                        ? "La reserva ya expiró y sus asientos fueron liberados."
+                        : "Solo se pueden cancelar reservas pendientes de compra.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                // Actualización condicional: si Compras confirmó primero, no se cancela.
+                var resultado = await _context.Reservas.UpdateOneAsync(
+                    r => r.Id == reserva.Id && r.Estado == "PENDIENTE",
+                    Builders<Reserva>.Update.Set(r => r.Estado, "CANCELADA"));
+
+                if (resultado.ModifiedCount == 0)
+                {
+                    TempData["Error"] = "La reserva cambió de estado y ya no puede cancelarse. Actualiza el detalle.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
                 await _context.Asignaciones.UpdateManyAsync(
                     a => a.ReservaId == reserva.Id && a.Estado == "PENDIENTE",
                     Builders<Asignacion>.Update.Set(a => a.Estado, "CANCELADA"));
-
-                await _context.Reservas.UpdateOneAsync(
-                    r => r.Id == reserva.Id,
-                    Builders<Reserva>.Update.Set(r => r.Estado, "CANCELADA"));
 
                 TempData["Mensaje"] = "Reserva cancelada. Los asientos pendientes quedaron disponibles nuevamente.";
             }
             catch (MongoException)
             {
-                TempData["Error"] = "No se pudo cancelar la reserva en MongoDB.";
+                TempData["Error"] = "No se pudo cancelar la reserva en MongoDB. Verifica su estado antes de volver a intentarlo.";
             }
             finally
             {

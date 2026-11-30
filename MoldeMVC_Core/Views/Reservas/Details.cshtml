@@ -6,6 +6,11 @@
     var pasajeros = ViewBag.Pasajeros as Dictionary<string, Pasajero> ?? new Dictionary<string, Pasajero>();
     var vuelo = ViewBag.Vuelo as Vuelo;
     var aeronave = ViewBag.Aeronave as Aeronave;
+    var estadosAsientos = ViewBag.EstadosAsientos as Dictionary<int, string> ?? new Dictionary<int, string>();
+    var asientosDeReserva = asignaciones
+        .Where(a => a.Estado == "PENDIENTE" || a.Estado == "CONFIRMADA")
+        .Select(a => a.NumeroAsiento)
+        .ToHashSet();
     double total = ViewBag.Total is double valor ? valor : 0;
 }
 @section Styles {
@@ -60,6 +65,57 @@
         </section>
     }
 
+    @if (aeronave?.Asientos?.Any() == true)
+    {
+        <section class="av-card mb-4">
+            <div class="av-card-head">Distribución de asientos de la aeronave</div>
+            <div class="av-card-body">
+                <div class="seat-legend mb-3">
+                    <span><i class="seat-dot current"></i> Asiento de esta reserva</span>
+                    <span><i class="seat-dot available"></i> Disponible</span>
+                    <span><i class="seat-dot reserved"></i> Reservado</span>
+                    <span><i class="seat-dot occupied"></i> Ocupado</span>
+                </div>
+                <div class="seat-map seat-map-readonly">
+                    <div class="aircraft-nose">FRENTE DE LA AERONAVE · @aeronave.Matricula</div>
+                    @foreach (var fila in aeronave.Asientos.GroupBy(a => a.Fila).OrderBy(g => g.Key))
+                    {
+                        <div class="seat-row">
+                            <div class="seat-side left">
+                                @foreach (var asiento in fila.Where(a => string.Equals(a.Lado, "I", StringComparison.OrdinalIgnoreCase)).OrderBy(a => a.NumeroAsiento))
+                                {
+                                    var esDeReserva = asientosDeReserva.Contains(asiento.NumeroAsiento);
+                                    var estado = estadosAsientos.TryGetValue(asiento.NumeroAsiento, out var estadoActual) ? estadoActual : "DISPONIBLE";
+                                    var clase = esDeReserva ? "seat-current" : estado == "OCUPADO" ? "seat-occupied" : estado == "RESERVADO" ? "seat-reserved" : "seat-available";
+                                    <button type="button" class="seat-button @clase" disabled title="@asiento.Ubicacion">
+                                        <span class="seat-symbol">▣</span>
+                                        <span class="seat-code">@asiento.Codigo</span>
+                                        <span class="seat-state">@(esDeReserva ? "Tu asiento" : estado == "DISPONIBLE" ? "Disponible" : estado)</span>
+                                    </button>
+                                }
+                            </div>
+                            <div class="seat-aisle">PASILLO</div>
+                            <div class="seat-side right">
+                                @foreach (var asiento in fila.Where(a => string.Equals(a.Lado, "D", StringComparison.OrdinalIgnoreCase)).OrderBy(a => a.NumeroAsiento))
+                                {
+                                    var esDeReserva = asientosDeReserva.Contains(asiento.NumeroAsiento);
+                                    var estado = estadosAsientos.TryGetValue(asiento.NumeroAsiento, out var estadoActual) ? estadoActual : "DISPONIBLE";
+                                    var clase = esDeReserva ? "seat-current" : estado == "OCUPADO" ? "seat-occupied" : estado == "RESERVADO" ? "seat-reserved" : "seat-available";
+                                    <button type="button" class="seat-button @clase" disabled title="@asiento.Ubicacion">
+                                        <span class="seat-symbol">▣</span>
+                                        <span class="seat-code">@asiento.Codigo</span>
+                                        <span class="seat-state">@(esDeReserva ? "Tu asiento" : estado == "DISPONIBLE" ? "Disponible" : estado)</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    <div class="seat-map-tail"></div>
+                </div>
+            </div>
+        </section>
+    }
+
     <section class="av-card mb-4">
         <div class="av-card-head">Pasajeros y asientos</div>
         <div class="av-card-body">
@@ -95,7 +151,24 @@
 
     @if (Model.Estado == "PENDIENTE")
     {
-        <div class="alert alert-info">Esta reserva está pendiente de compra. Los asientos se liberarán al vencer el plazo de 20 minutos o al cancelar la reserva.</div>
+        <div class="alert alert-info">
+            Esta reserva todavía no es un boleto emitido. Los asientos están retenidos temporalmente hasta
+            <strong>@Model.FechaExpiracion?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong>.
+            Para confirmarla, continúa al módulo de Compras y completa el pago simulado antes del vencimiento.
+        </div>
+    }
+
+    @if (Model.Estado == "EXPIRADA")
+    {
+        <div class="alert alert-warning">El plazo de pago terminó. Los asientos fueron liberados; crea una nueva reserva para intentar nuevamente.</div>
+    }
+    else if (Model.Estado == "CANCELADA")
+    {
+        <div class="alert alert-secondary">Esta reserva fue cancelada y sus asientos quedaron disponibles.</div>
+    }
+    else if (Model.Estado == "CONFIRMADA")
+    {
+        <div class="alert alert-success">La reserva está confirmada. La compra fue aprobada y los asientos quedaron asignados.</div>
     }
 
     <div class="d-flex flex-wrap gap-2">
@@ -103,7 +176,7 @@
         @* Integración con Compras (pantalla 11): continuar con el pago de la reserva. *@
         @if (Model.Estado == "PENDIENTE")
         {
-            <a asp-controller="Compras" asp-action="Pagar" asp-route-reservaId="@Model.Id.ToString()" class="av-btn-primary text-decoration-none">Pagar reserva</a>
+            <a asp-controller="Compras" asp-action="Pagar" asp-route-reservaId="@Model.Id.ToString()" class="av-btn-primary text-decoration-none">Continuar a compra</a>
         }
         @if (Model.Estado == "CONFIRMADA")
         {

@@ -1,0 +1,154 @@
+@using MoldeMVC_Core.Models
+@{
+    ViewData["Title"] = "Reportes";
+    var compras = ViewBag.ComprasRecientes as List<Compra> ?? new List<Compra>();
+    var reservasPorId = ViewBag.ReservasPorId as Dictionary<string, Reserva> ?? new Dictionary<string, Reserva>();
+    string desdeTexto = ViewBag.Desde is DateTime desde ? desde.ToString("yyyy-MM-dd") : "";
+    string hastaTexto = ViewBag.Hasta is DateTime hasta ? hasta.ToString("yyyy-MM-dd") : "";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Reportes</h1>
+        <p>Consulta indicadores de reservas, vuelos, asignaciones y compras de Aerolínea VIP.</p>
+    </div>
+
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger av-validation">@ViewBag.Error</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger av-validation">@TempData["Error"]</div>
+    }
+
+    <div class="av-card mb-4">
+        <div class="av-card-head">Periodo de consulta</div>
+        <div class="av-card-body">
+            <form asp-action="Index" method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label av-label" for="desde">Desde</label>
+                    <input class="form-control av-control" type="date" id="desde" name="desde" value="@desdeTexto" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label av-label" for="hasta">Hasta</label>
+                    <input class="form-control av-control" type="date" id="hasta" name="hasta" value="@hastaTexto" />
+                </div>
+                <div class="col-md-4 d-flex flex-wrap gap-2">
+                    <button type="submit" class="av-btn-primary">Aplicar filtro</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Ver todo</a>
+                    <a asp-action="ExportarCsv" asp-route-desde="@desdeTexto" asp-route-hasta="@hastaTexto"
+                       class="av-btn-light text-decoration-none">Exportar CSV</a>
+                </div>
+            </form>
+            <p class="av-help mt-3 mb-0">El filtro se aplica según la fecha de creación de reservas, fecha de compra, fecha de operación de vuelos y fecha de asignación.</p>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="av-stat h-100">
+                <span class="av-help">Reservas del periodo</span>
+                <strong>@ViewBag.TotalReservas</strong>
+                <span class="av-help">Pendientes: @ViewBag.ReservasPendientes · Confirmadas: @ViewBag.ReservasConfirmadas</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="av-stat h-100">
+                <span class="av-help">Vuelos programados</span>
+                <strong>@ViewBag.TotalVuelos</strong>
+                <span class="av-help">Según fecha de operación</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="av-stat h-100">
+                <span class="av-help">Asignaciones</span>
+                <strong>@ViewBag.TotalAsignaciones</strong>
+                <span class="av-help">Confirmadas: @ViewBag.AsignacionesConfirmadas</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="av-stat h-100">
+                <span class="av-help">Ingresos de compras pagadas</span>
+                <strong>$ @(((double)ViewBag.IngresosConfirmados).ToString("N2"))</strong>
+                <span class="av-help">Compras pagadas: @ViewBag.ComprasPagadas</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="av-card h-100">
+                <div class="av-card-head">Estado de reservas</div>
+                <div class="av-card-body">
+                    <div class="d-flex justify-content-between mb-2"><span>Pendientes</span><strong>@ViewBag.ReservasPendientes</strong></div>
+                    <div class="d-flex justify-content-between mb-2"><span>Confirmadas</span><strong>@ViewBag.ReservasConfirmadas</strong></div>
+                    <div class="d-flex justify-content-between"><span>Expiradas</span><strong>@ViewBag.ReservasExpiradas</strong></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="av-card h-100">
+                <div class="av-card-head">Estado de compras</div>
+                <div class="av-card-body">
+                    <div class="d-flex justify-content-between mb-2"><span>Total de compras</span><strong>@ViewBag.TotalCompras</strong></div>
+                    <div class="d-flex justify-content-between mb-2"><span>Pagadas</span><strong>@ViewBag.ComprasPagadas</strong></div>
+                    <div class="d-flex justify-content-between"><span>Pendientes</span><strong>@ViewBag.ComprasPendientes</strong></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="av-card h-100">
+                <div class="av-card-head">Estado de asignaciones</div>
+                <div class="av-card-body">
+                    <div class="d-flex justify-content-between mb-2"><span>Total</span><strong>@ViewBag.TotalAsignaciones</strong></div>
+                    <div class="d-flex justify-content-between"><span>Confirmadas</span><strong>@ViewBag.AsignacionesConfirmadas</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-head">Compras recientes</div>
+        <div class="av-card-body">
+            <div class="table-responsive">
+                <table class="table av-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Reserva</th>
+                            <th>Estado</th>
+                            <th>Importe</th>
+                            <th>Comprobantes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @if (compras.Any())
+                    {
+                        foreach (var compra in compras)
+                        {
+                            reservasPorId.TryGetValue(compra.ReservaId.ToString(), out var reserva);
+                            string comprobantes = string.Join(", ",
+                                (compra.Comprobantes ?? new List<ComprobanteCompra>()).Select(x => x.Numero));
+                            <tr>
+                                <td>@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="fw-semibold">@(reserva?.CodigoReserva ?? "Reserva no encontrada")</td>
+                                <td><span class="av-pill @(compra.Estado == "PAGADA" ? "av-pill-ok" : "")">@compra.Estado</span></td>
+                                <td>$ @compra.Importe.ToString("N2") @compra.Moneda</td>
+                                <td>@(string.IsNullOrWhiteSpace(comprobantes) ? "—" : comprobantes)</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="5" class="av-empty">No existen compras en el periodo seleccionado.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <p class="av-help mb-0">Los ingresos se calculan únicamente con compras cuyo estado es PAGADA. Los datos se consultan directamente de las colecciones existentes de MongoDB.</p>
+        </div>
+    </div>
+</div>

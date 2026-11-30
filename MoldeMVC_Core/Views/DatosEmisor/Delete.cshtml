@@ -1,5 +1,29 @@
 @model MoldeMVC_Core.Models.DatosEmisor
 @{
-    ViewData["Title"] = "Eliminar Datos del emisor";
+    ViewData["Title"] = "Eliminar datos del emisor";
 }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@(Model.NombreComercial + " - " + Model.Identificacion)</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Eliminar datos del emisor</h1>
+        <p>Confirma si deseas retirar este registro.</p>
+    </div>
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="alert alert-warning">
+                Los comprobantes de compra consultan los datos del emisor. Si eliminas este registro, revisa que exista otro registro válido para mostrar esa información.
+            </div>
+            <h2 class="h5">@Model.NombreComercial</h2>
+            <p class="text-muted mb-4">@Model.Identificacion · @Model.Direccion</p>
+            <form asp-action="Delete" asp-route-id="@Model.Id.ToString()" method="post">
+                <input type="hidden" name="id" value="@Model.Id.ToString()" />
+                <div class="d-flex gap-2">
+                    <button type="submit" class="av-btn-danger">Confirmar eliminación</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
