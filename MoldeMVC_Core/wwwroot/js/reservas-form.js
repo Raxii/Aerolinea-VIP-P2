@@ -151,11 +151,18 @@
             const right = document.createElement('div');
             right.className = 'seat-side right';
 
-            const seatsInRow = mapData.asientos.filter(s => s.fila === rowNumber);
-            const leftSeat = seatsInRow.find(s => String(s.lado).toUpperCase() === 'I');
-            const rightSeat = seatsInRow.find(s => String(s.lado).toUpperCase() === 'D');
-            if (leftSeat) left.appendChild(createSeatButton(leftSeat));
-            if (rightSeat) right.appendChild(createSeatButton(rightSeat));
+            const seatsInRow = mapData.asientos.filter(s => Number(s.fila) === Number(rowNumber));
+            const leftSeats = seatsInRow
+                .filter(s => String(s.lado).toUpperCase() === 'I')
+                .sort((a, b) => Number(a.numeroAsiento) - Number(b.numeroAsiento));
+            const rightSeats = seatsInRow
+                .filter(s => String(s.lado).toUpperCase() === 'D')
+                .sort((a, b) => Number(a.numeroAsiento) - Number(b.numeroAsiento));
+
+            // Renderiza todos los asientos configurados en cada lado de la fila;
+            // no se limita a un único asiento izquierdo y uno derecho.
+            leftSeats.forEach(seat => left.appendChild(createSeatButton(seat)));
+            rightSeats.forEach(seat => right.appendChild(createSeatButton(seat)));
 
             row.append(left, aisle, right);
             seatMap.appendChild(row);
@@ -273,6 +280,7 @@
         document.getElementById('resumen-vuelo').hidden = true;
 
         if (!id) {
+            cantidadInput.max = '7';
             showMapMessage('Selecciona un vuelo para mostrar la distribución real de asientos de su aeronave.');
             return;
         }
@@ -288,6 +296,15 @@
             mapData = data;
             tarifa = Number(data.vuelo?.tarifa || 0);
 
+            const capacidad = Math.min(7, Array.isArray(data.asientos) ? data.asientos.length : 0);
+            let avisoCapacidad = '';
+            cantidadInput.max = String(Math.max(1, capacidad));
+            if (capacidad > 0 && passengerCount() > capacidad) {
+                cantidadInput.value = String(capacidad);
+                renderPassengerCards();
+                avisoCapacidad = `La aeronave tiene ${capacidad} asiento(s) configurado(s). Se ajustó la cantidad de pasajeros a esa capacidad.`;
+            }
+
             document.getElementById('vuelo-trayecto').textContent = `${data.vuelo.origen} → ${data.vuelo.destino}`;
             document.getElementById('vuelo-fecha-hora').textContent = `${data.vuelo.fecha} · ${data.vuelo.horaSalida} – ${data.vuelo.horaLlegada}`;
             document.getElementById('vuelo-aeronave').textContent = `${data.vuelo.matricula} · ${data.vuelo.modelo}`;
@@ -300,7 +317,8 @@
             }
 
             renderSeatMap();
-            mapMessage.hidden = true;
+            if (avisoCapacidad) showMapMessage(avisoCapacidad);
+            else mapMessage.hidden = true;
 
             if (restore && Array.isArray(initialSeats)) {
                 initialSeats.forEach(number => {
@@ -321,8 +339,9 @@
 
     function changePassengerCount() {
         const previous = capturePassengerValues();
-        const count = passengerCount();
-        cantidadInput.value = String(count);
+        const capacidad = mapData?.asientos?.length || 7;
+        const count = Math.min(passengerCount(), capacidad, 7);
+        cantidadInput.value = String(Math.max(1, count));
         if (selectedSeats.length > count) selectedSeats = selectedSeats.slice(0, count);
         renderPassengerCards(previous);
         updateSeatButtons();

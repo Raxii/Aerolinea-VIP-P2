@@ -1,27 +1,91 @@
 @model MoldeMVC_Core.Models.Catalogo
 @{
-    ViewData["Title"] = "Nuevo Catálogos";
+    ViewData["Title"] = "Nuevo catálogo";
 }
-<div class="container py-4">
-    <div class="mb-3"><h1 class="h3 mb-1">Nuevo Catálogos</h1><p class="text-muted mb-0">Complete los campos y guarde los cambios.</p></div>
-    <div class="card border-0 shadow-sm">
-        <div class="card-body p-4">
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Nuevo catálogo</h1>
+        <p>Registra un parámetro que utilizarán los módulos de la aerolínea.</p>
+    </div>
+    <div class="av-card">
+        <div class="av-card-head">Información del catálogo</div>
+        <div class="av-card-body">
             <form asp-action="Create" method="post">
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                <div asp-validation-summary="All" class="alert alert-danger av-validation"></div>
                 <div class="row g-3">
-                    <div class="col-md-6"><label asp-for="Tipo" class="form-label">Tipo</label><input asp-for="Tipo" class="form-control" /><span asp-validation-for="Tipo" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="Codigo" class="form-label">Código</label><input asp-for="Codigo" class="form-control" /><span asp-validation-for="Codigo" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="Descripcion" class="form-label">Descripción</label><input asp-for="Descripcion" class="form-control" /><span asp-validation-for="Descripcion" class="text-danger"></span></div>
-                    <div class="col-md-6"><label class="form-label">Ocupa inventario</label><select asp-for="OcupaInventario" class="form-select"><option value="">Sin especificar</option><option value="true">Sí</option><option value="false">No</option></select></div>
-                    <div class="col-md-6"><label asp-for="EstadoVisual" class="form-label">Estado visual</label><input asp-for="EstadoVisual" type="text" class="form-control" /><span asp-validation-for="EstadoVisual" class="text-danger"></span></div>
-                    <div class="col-md-6"><label class="form-label">Activo</label><select asp-for="Activo" class="form-select"><option value="">Sin especificar</option><option value="true">Sí</option><option value="false">No</option></select></div>
-                    <div class="col-md-6"><label class="form-label">Activa</label><select asp-for="Activa" class="form-select"><option value="">Sin especificar</option><option value="true">Sí</option><option value="false">No</option></select></div>
-                    <div class="col-md-6"><label asp-for="LongitudNumero" class="form-label">Longitud número</label><input asp-for="LongitudNumero" type="number" step="any" class="form-control" /><span asp-validation-for="LongitudNumero" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="LongitudCodigoSeguridad" class="form-label">Longitud código de seguridad</label><input asp-for="LongitudCodigoSeguridad" type="number" step="any" class="form-control" /><span asp-validation-for="LongitudCodigoSeguridad" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="PrefijosReferencia" class="form-label">Prefijos de referencia</label><input asp-for="PrefijosReferencia" type="text" class="form-control" /><span asp-validation-for="PrefijosReferencia" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="RutaLogo" class="form-label">Ruta del logo</label><input asp-for="RutaLogo" type="text" class="form-control" /><span asp-validation-for="RutaLogo" class="text-danger"></span></div>
+                    <div class="col-md-6">
+                        <label asp-for="Tipo" class="form-label av-label"></label>
+                        <input asp-for="Tipo" class="form-control av-control" placeholder="Ej. MetodoPago" />
+                        <span asp-validation-for="Tipo" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Codigo" class="form-label av-label"></label>
+                        <input asp-for="Codigo" class="form-control av-control" placeholder="Ej. TARJETA" />
+                        <span asp-validation-for="Codigo" class="text-danger"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Descripcion" class="form-label av-label"></label>
+                        <input asp-for="Descripcion" class="form-control av-control" />
+                        <span asp-validation-for="Descripcion" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="OcupaInventario" class="form-label av-label"></label>
+                        <select asp-for="OcupaInventario" class="form-select av-control">
+                            <option value="">No aplica / Sin especificar</option>
+                            <option value="true">Sí</option>
+                            <option value="false">No</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="EstadoVisual" class="form-label av-label"></label>
+                        <input asp-for="EstadoVisual" class="form-control av-control" placeholder="Ej. CONFIRMADA" />
+                        <span asp-validation-for="EstadoVisual" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Activo" class="form-label av-label"></label>
+                        <select asp-for="Activo" class="form-select av-control">
+                            <option value="">No aplica / Sin especificar</option>
+                            <option value="true">Sí</option>
+                            <option value="false">No</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Activa" class="form-label av-label"></label>
+                        <select asp-for="Activa" class="form-select av-control">
+                            <option value="">No aplica / Sin especificar</option>
+                            <option value="true">Sí</option>
+                            <option value="false">No</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="LongitudNumero" class="form-label av-label"></label>
+                        <input asp-for="LongitudNumero" type="number" min="0" max="100" step="1" class="form-control av-control" />
+                        <span asp-validation-for="LongitudNumero" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="LongitudCodigoSeguridad" class="form-label av-label"></label>
+                        <input asp-for="LongitudCodigoSeguridad" type="number" min="0" max="100" step="1" class="form-control av-control" />
+                        <span asp-validation-for="LongitudCodigoSeguridad" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="PrefijosReferencia" class="form-label av-label"></label>
+                        <input asp-for="PrefijosReferencia" class="form-control av-control" placeholder="Ej. RV,CNF,FACT" />
+                        <span asp-validation-for="PrefijosReferencia" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="RutaLogo" class="form-label av-label"></label>
+                        <input asp-for="RutaLogo" class="form-control av-control" placeholder="Ruta o URL del logo" />
+                        <span asp-validation-for="RutaLogo" class="text-danger"></span>
+                    </div>
                 </div>
-                <div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button><a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
+                <p class="av-help mt-3 mb-0">Para métodos de pago y marcas de tarjeta, utiliza exactamente los tipos esperados por el módulo de Compras: <code>MetodoPago</code> y <code>MarcaTarjeta</code>.</p>
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="av-btn-primary">Guardar catálogo</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
             </form>
         </div>
     </div>

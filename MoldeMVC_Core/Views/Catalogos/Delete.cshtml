@@ -1,5 +1,38 @@
 @model MoldeMVC_Core.Models.Catalogo
 @{
-    ViewData["Title"] = "Eliminar Catálogos";
+    ViewData["Title"] = "Eliminar catálogo";
+    bool catalogoPago = string.Equals(Model.Tipo, "MetodoPago", StringComparison.OrdinalIgnoreCase);
+    bool marcaTarjeta = string.Equals(Model.Tipo, "MarcaTarjeta", StringComparison.OrdinalIgnoreCase);
 }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@(Model.Tipo + " / " + Model.Codigo)</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Eliminar catálogo</h1>
+        <p>Revisa el registro antes de confirmar la operación.</p>
+    </div>
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="alert alert-warning">
+                @if (catalogoPago || marcaTarjeta)
+                {
+                    <span>Este catálogo se utiliza en el proceso de Compras. Al confirmar, se desactivará para nuevas operaciones y se conservará el documento en MongoDB.</span>
+                }
+                else
+                {
+                    <span>Esta acción eliminará el documento seleccionado de la colección de catálogos.</span>
+                }
+            </div>
+            <h2 class="h5">@Model.Tipo · @Model.Codigo</h2>
+            <p class="text-muted">@Model.Descripcion</p>
+            <form asp-action="Delete" asp-route-id="@Model.Id.ToString()" method="post">
+                <input type="hidden" name="id" value="@Model.Id.ToString()" />
+                <div class="d-flex gap-2">
+                    <button type="submit" class="av-btn-danger">Confirmar</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
