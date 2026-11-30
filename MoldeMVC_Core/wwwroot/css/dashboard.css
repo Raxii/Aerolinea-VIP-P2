@@ -1,0 +1,81 @@
+/* Panel de accesos y matriz de permisos - paleta definitiva de Aerolínea VIP */
+
+.dashboard-modulo {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    padding: 1.25rem;
+    border: 1px solid var(--av-border, #D9E0E6);
+    border-radius: 16px;
+    background: var(--av-white, #FFFFFF);
+    color: var(--av-text, #34414C);
+    box-shadow: var(--av-shadow, 0 10px 28px rgba(52, 65, 76, .08));
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+.dashboard-modulo:hover {
+    transform: translateY(-3px);
+    background: var(--av-row, #F6F8FA);
+    box-shadow: 0 14px 30px rgba(52, 65, 76, .12);
+}
+
+.dashboard-icono {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--av-head, #E7EBEF);
+    font-size: 1.35rem;
+}
+
+.dashboard-titulo {
+    margin: .35rem 0 0;
+    font-size: 1.1rem;
+    font-weight: 750;
+    color: var(--av-text, #34414C);
+}
+
+.dashboard-descripcion {
+    margin: 0;
+    color: #71808D;
+    font-size: .88rem;
+    flex-grow: 1;
+}
+
+.dashboard-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-top: .4rem;
+}
+
+.dashboard-accion {
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.dashboard-accion.permitida {
+    background: #E5F1EA;
+    color: #286342;
+}
+
+.dashboard-accion.denegada {
+    background: var(--av-row, #F6F8FA);
+    color: #A3ADB6;
+    text-decoration: line-through;
+}
+
+.permisos-tabla .form-check-input {
+    width: 2.4em;
+    height: 1.25em;
+    cursor: pointer;
+}
+
+.permisos-tabla .form-check-input:checked {
+    background-color: var(--av-text, #34414C);
+    border-color: var(--av-text, #34414C);
+}

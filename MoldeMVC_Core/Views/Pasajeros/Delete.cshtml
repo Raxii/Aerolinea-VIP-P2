@@ -1,3 +1,49 @@
 @model MoldeMVC_Core.Models.Pasajero
-@{ ViewData["Title"] = "Eliminar Pasajeros"; }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@(Model.Nombres + " " + Model.Apellidos)</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+
+@{
+    ViewData["Title"] = "Eliminar pasajero";
+    bool tieneAsignaciones = ViewBag.TieneAsignaciones is bool valor && valor;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Eliminar pasajero</h1>
+        <p>Confirma si deseas eliminar este registro.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-body">
+            @if (tieneAsignaciones)
+            {
+                <div class="alert alert-warning av-validation">
+                    Este pasajero tiene reservas o asientos asignados, por lo que no puede eliminarse.
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-warning av-validation">
+                    Esta acción no se puede deshacer.
+                </div>
+            }
+
+            <h3 class="mb-2">@Model.ObtenerNombreCompleto()</h3>
+            <p class="text-muted mb-1">@(Model.TipoDocumento?.Descripcion ?? "Documento"): @Model.NumeroDocumento</p>
+            <p class="text-muted">@(Model.Correo ?? "Sin correo registrado")</p>
+
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    @if (!tieneAsignaciones)
+                    {
+                        <button class="av-btn-danger" type="submit">Confirmar eliminación</button>
+                    }
+                    <a asp-action="Details" asp-route-id="@Model.Id" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

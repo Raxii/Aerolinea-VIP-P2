@@ -68,7 +68,7 @@
                         <label for="cantidadPasajeros" class="form-label av-label">Cantidad de pasajeros</label>
                         <div class="input-group">
                             <button type="button" class="btn btn-outline-secondary" id="restar-pasajero" aria-label="Disminuir pasajeros">−</button>
-                            <input id="cantidadPasajeros" name="cantidadPasajeros" type="number" min="1" max="7" value="1" class="form-control av-control text-center" required />
+                            <input id="cantidadPasajeros" name="cantidadPasajeros" type="number" min="1" max="7" value="@(int.TryParse(Context.Request.Query["cantidadPasajeros"], out var cantidadInicial) && cantidadInicial >= 1 && cantidadInicial <= 7 ? cantidadInicial : 1)" class="form-control av-control text-center" required />
                             <button type="button" class="btn btn-outline-secondary" id="sumar-pasajero" aria-label="Aumentar pasajeros">＋</button>
                         </div>
                         <small class="av-help">Puedes reservar de 1 a 7 plazas, según la disponibilidad.</small>

@@ -1,0 +1,67 @@
+@using MoldeMVC_Core.Utilitarios.Authorization
+
+@{
+    ViewData["Title"] = "Panel";
+    var permisos = ViewBag.Permisos as HashSet<string> ?? new HashSet<string>();
+    var roles = ViewBag.Roles as List<string> ?? new List<string>();
+    bool esSuperusuario = roles.Contains(PoliticasAutorizacion.RolSuperusuario);
+
+    // Un módulo aparece en el panel cuando el rol tiene permiso de "Ver".
+    var modulosVisibles = PermisosSistema.Modulos
+        .Where(m => permisos.Contains(PermisosSistema.Valor(m.Codigo, PermisosSistema.Ver)))
+        .ToList();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1>Panel de @(User.Identity?.Name ?? "usuario")</h1>
+                <p>Accesos a los módulos según los permisos de tu rol: @(roles.Any() ? string.Join(", ", roles) : "sin rol").</p>
+            </div>
+            @if (esSuperusuario)
+            {
+                <a asp-controller="Permisos" asp-action="Listar" class="av-btn-primary text-decoration-none">⚙ Gestionar permisos</a>
+            }
+        </div>
+    </div>
+
+    @if (!modulosVisibles.Any())
+    {
+        <div class="av-card">
+            <div class="av-card-body av-empty">
+                Tu rol todavía no tiene módulos habilitados. Solicita al Superusuario que configure tus permisos.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var modulo in modulosVisibles)
+            {
+                <div class="col-sm-6 col-lg-4 col-xl-3">
+                    <a asp-controller="@modulo.Controlador" asp-action="Index" class="text-decoration-none">
+                        <div class="dashboard-modulo h-100">
+                            <div class="dashboard-icono" aria-hidden="true">@modulo.Icono</div>
+                            <h2 class="dashboard-titulo">@modulo.Nombre</h2>
+                            <p class="dashboard-descripcion">@modulo.Descripcion</p>
+                            <div class="dashboard-acciones">
+                                @foreach (var accion in PermisosSistema.Acciones)
+                                {
+                                    bool permitido = permisos.Contains(PermisosSistema.Valor(modulo.Codigo, accion));
+                                    <span class="dashboard-accion @(permitido ? "permitida" : "denegada")"
+                                          title="@(permitido ? "Permitido" : "No permitido")">@accion</span>
+                                }
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+</div>

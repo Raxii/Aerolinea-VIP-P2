@@ -1,0 +1,120 @@
+@model Microsoft.AspNetCore.Identity.IdentityRole
+@using MoldeMVC_Core.Utilitarios.Authorization
+
+@{
+    ViewData["Title"] = "Configurar permisos";
+    var activos = ViewBag.PermisosActivos as HashSet<string> ?? new HashSet<string>();
+    bool esSuperusuario = ViewBag.EsSuperusuario is bool valor && valor;
+    var etiquetas = new Dictionary<string, string>
+    {
+        [PermisosSistema.Ver] = "👁 Ver",
+        [PermisosSistema.Crear] = "＋ Crear",
+        [PermisosSistema.Actualizar] = "✎ Actualizar",
+        [PermisosSistema.Eliminar] = "🗑 Eliminar"
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Permisos del rol @Model.Name</h1>
+        <p>Activa o desactiva las acciones permitidas en cada módulo. Se guardan en AspNetRoleClaims.</p>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    @if (esSuperusuario)
+    {
+        <div class="alert alert-info av-validation">
+            El Superusuario siempre tiene acceso total a todos los módulos; sus permisos no se modifican.
+        </div>
+    }
+
+    <form asp-action="Guardar" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="rolId" value="@Model.Id" />
+
+        <div class="av-card">
+            <div class="av-card-body">
+                <div class="av-toolbar">
+                    <span class="fw-semibold">Rol: @Model.Name</span>
+                    @if (!esSuperusuario)
+                    {
+                        <div class="d-flex gap-2">
+                            <button type="button" class="av-btn-light" data-permisos="todos">Activar todos</button>
+                            <button type="button" class="av-btn-light" data-permisos="ninguno">Desactivar todos</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table av-table align-middle text-center permisos-tabla">
+                        <thead>
+                            <tr>
+                                <th class="text-start">Módulo</th>
+                                @foreach (var accion in PermisosSistema.Acciones)
+                                {
+                                    <th>@etiquetas[accion]</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var modulo in PermisosSistema.Modulos)
+                            {
+                                <tr>
+                                    <td class="text-start">
+                                        <div class="fw-semibold">@modulo.Icono @modulo.Nombre</div>
+                                        <div class="av-help">@modulo.Descripcion</div>
+                                    </td>
+                                    @foreach (var accion in PermisosSistema.Acciones)
+                                    {
+                                        string valorPermiso = PermisosSistema.Valor(modulo.Codigo, accion);
+                                        bool marcado = esSuperusuario || activos.Contains(valorPermiso);
+                                        <td>
+                                            <div class="form-check form-switch d-inline-block">
+                                                <input class="form-check-input permiso-switch" type="checkbox"
+                                                       name="permisos" value="@valorPermiso"
+                                                       aria-label="@accion en @modulo.Nombre"
+                                                       checked="@marcado" disabled="@esSuperusuario" />
+                                            </div>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between gap-2 mt-4">
+                    <a asp-action="Listar" class="av-btn-light text-decoration-none">Volver</a>
+                    @if (!esSuperusuario)
+                    {
+                        <button type="submit" class="av-btn-primary">Guardar cambios</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            "use strict";
+            document.querySelectorAll("[data-permisos]").forEach(boton => {
+                boton.addEventListener("click", () => {
+                    const activar = boton.dataset.permisos === "todos";
+                    document.querySelectorAll(".permiso-switch:not(:disabled)")
+                        .forEach(control => control.checked = activar);
+                });
+            });
+        })();
+    </script>
+}

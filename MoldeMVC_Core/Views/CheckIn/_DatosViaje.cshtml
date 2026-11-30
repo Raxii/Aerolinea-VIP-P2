@@ -1,0 +1,55 @@
+@model MoldeMVC_Core.Models.Asignacion
+@using MoldeMVC_Core.Models
+
+@{
+    // Datos del pasajero, vuelo y asiento usados en Iniciar y en la constancia.
+    var reservas = ViewBag.ReservasRef as Dictionary<string, Reserva> ?? new Dictionary<string, Reserva>();
+    var pasajeros = ViewBag.PasajerosRef as Dictionary<string, Pasajero> ?? new Dictionary<string, Pasajero>();
+    var vuelos = ViewBag.VuelosRef as Dictionary<string, Vuelo> ?? new Dictionary<string, Vuelo>();
+    var aeronaves = ViewBag.AeronavesRef as Dictionary<string, Aeronave> ?? new Dictionary<string, Aeronave>();
+
+    reservas.TryGetValue(Model.ReservaId.ToString(), out var reserva);
+    pasajeros.TryGetValue(Model.PasajeroId.ToString(), out var pasajero);
+    vuelos.TryGetValue(Model.VueloId.ToString(), out var vuelo);
+    Aeronave? aeronave = null;
+    if (vuelo?.Aeronave != null)
+    {
+        aeronaves.TryGetValue(vuelo.Aeronave.AeronaveId.ToString(), out aeronave);
+    }
+    var asiento = aeronave?.Asientos?.FirstOrDefault(a => a.NumeroAsiento == Model.NumeroAsiento);
+}
+
+<div class="route-display mb-3">
+    <div><span class="route-code">@vuelo?.Ruta?.Origen?.CodigoIATA</span><span class="route-city">@vuelo?.Ruta?.Origen?.Localidad</span></div>
+    <div class="route-arrow">→</div>
+    <div><span class="route-code">@vuelo?.Ruta?.Destino?.CodigoIATA</span><span class="route-city">@vuelo?.Ruta?.Destino?.Localidad</span></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="av-detail-label">Pasajero</div>
+        <div class="av-detail-value">@(pasajero == null ? "No encontrado" : pasajero.Nombres + " " + pasajero.Apellidos)</div>
+        <div class="av-help">@(pasajero?.TipoDocumento?.Descripcion) @pasajero?.NumeroDocumento</div>
+    </div>
+    <div class="col-md-4">
+        <div class="av-detail-label">Reserva</div>
+        <div class="av-detail-value">@(reserva?.CodigoReserva ?? "—")</div>
+    </div>
+    <div class="col-md-4">
+        <div class="av-detail-label">Asiento</div>
+        <div class="av-detail-value">@(asiento?.Codigo ?? "Asiento " + Model.NumeroAsiento)</div>
+        <div class="av-help">@asiento?.Ubicacion</div>
+    </div>
+    <div class="col-md-4">
+        <div class="av-detail-label">Fecha</div>
+        <div class="av-detail-value">@vuelo?.FechaOperacion.ToString("dd/MM/yyyy")</div>
+    </div>
+    <div class="col-md-4">
+        <div class="av-detail-label">Horario</div>
+        <div class="av-detail-value">@vuelo?.Frecuencia?.HoraSalida – @vuelo?.Frecuencia?.HoraLlegada</div>
+    </div>
+    <div class="col-md-4">
+        <div class="av-detail-label">Aeronave</div>
+        <div class="av-detail-value">@vuelo?.Aeronave?.Matricula · @vuelo?.Aeronave?.Modelo</div>
+    </div>
+</div>

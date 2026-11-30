@@ -174,6 +174,10 @@ await using (var scope = app.Services.CreateAsyncScope())
         await RolesUsuarios.CrearUsuariosAsync(
             services,
             builder.Configuration);
+
+        // Permisos iniciales por rol en AspNetRoleClaims
+        // (solo si el rol todavía no tiene permisos configurados).
+        await PermisosSistema.CrearPermisosInicialesAsync(services);
     }
     catch (Exception ex)
     {

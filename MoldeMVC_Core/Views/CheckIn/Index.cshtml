@@ -1,0 +1,147 @@
+@model IEnumerable<MoldeMVC_Core.Models.Asignacion>
+@using MoldeMVC_Core.Controllers
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Check-in";
+    bool gestion = User.IsInRole("Superusuario") || User.IsInRole("Administrador") || User.IsInRole("Counter");
+    bool verTodos = ViewBag.VerTodos is bool valor && valor;
+    var reservas = ViewBag.ReservasRef as Dictionary<string, Reserva> ?? new Dictionary<string, Reserva>();
+    var pasajeros = ViewBag.PasajerosRef as Dictionary<string, Pasajero> ?? new Dictionary<string, Pasajero>();
+    var vuelos = ViewBag.VuelosRef as Dictionary<string, Vuelo> ?? new Dictionary<string, Vuelo>();
+    var aeronaves = ViewBag.AeronavesRef as Dictionary<string, Aeronave> ?? new Dictionary<string, Aeronave>();
+    var elegibles = ViewBag.Elegibles as HashSet<string> ?? new HashSet<string>();
+    var motivos = ViewBag.Motivos as Dictionary<string, string> ?? new Dictionary<string, string>();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Check-in</h1>
+        <p>
+            @(gestion ? "Gestiona el check-in de los pasajeros con asientos confirmados." : "Realiza el check-in de tus asientos confirmados.")
+            Disponible desde @CheckInController.HorasApertura horas antes hasta @CheckInController.MinutosCierre minutos antes de la salida.
+        </p>
+    </div>
+
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation">@TempData["Mensaje"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="av-toolbar">
+                <form asp-action="Index" method="get" class="av-search">
+                    <input name="buscar" value="@ViewBag.Buscar" class="form-control av-control"
+                           placeholder="Buscar por pasajero, documento, reserva o aeropuerto..." />
+                    @if (verTodos)
+                    {
+                        <input type="hidden" name="ver" value="todos" />
+                    }
+                    <button class="av-btn-primary" type="submit">Buscar</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Limpiar</a>
+                </form>
+                <div class="d-flex align-items-center gap-2">
+                    @if (verTodos)
+                    {
+                        <a asp-action="Index" class="av-btn-light text-decoration-none">Solo próximos vuelos</a>
+                    }
+                    else
+                    {
+                        <a asp-action="Index" asp-route-ver="todos" class="av-btn-light text-decoration-none">Incluir vuelos pasados</a>
+                    }
+                    <span class="av-help">@(Model?.Count() ?? 0) asientos</span>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table av-table">
+                    <thead>
+                        <tr>
+                            <th>Pasajero</th>
+                            <th>Reserva</th>
+                            <th>Vuelo</th>
+                            <th>Asiento</th>
+                            <th>Check-in</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model?.Any() == true)
+                        {
+                            foreach (var asignacion in Model)
+                            {
+                                string clave = asignacion.Id.ToString();
+                                reservas.TryGetValue(asignacion.ReservaId.ToString(), out var reserva);
+                                pasajeros.TryGetValue(asignacion.PasajeroId.ToString(), out var pasajero);
+                                vuelos.TryGetValue(asignacion.VueloId.ToString(), out var vuelo);
+                                Aeronave? aeronave = null;
+                                if (vuelo?.Aeronave != null)
+                                {
+                                    aeronaves.TryGetValue(vuelo.Aeronave.AeronaveId.ToString(), out aeronave);
+                                }
+                                var asiento = aeronave?.Asientos?.FirstOrDefault(a => a.NumeroAsiento == asignacion.NumeroAsiento);
+                                bool elegible = elegibles.Contains(clave);
+                                motivos.TryGetValue(clave, out var motivo);
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@(pasajero == null ? "Pasajero no encontrado" : pasajero.Nombres + " " + pasajero.Apellidos)</div>
+                                        <div class="av-help">@pasajero?.NumeroDocumento</div>
+                                    </td>
+                                    <td>@(reserva?.CodigoReserva ?? "—")</td>
+                                    <td>
+                                        <div class="fw-bold">@vuelo?.Ruta?.Origen?.CodigoIATA → @vuelo?.Ruta?.Destino?.CodigoIATA</div>
+                                        <div class="av-help">@vuelo?.FechaOperacion.ToString("dd/MM/yyyy") · @vuelo?.Frecuencia?.HoraSalida</div>
+                                    </td>
+                                    <td><span class="av-pill">@(asiento?.Codigo ?? "Asiento " + asignacion.NumeroAsiento)</span></td>
+                                    <td>
+                                        @if (asignacion.CheckIn?.Estado == "COMPLETADO")
+                                        {
+                                            <span class="av-pill av-pill-ok">COMPLETADO</span>
+                                            <div class="av-help">@asignacion.CheckIn.FechaRegistro.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                        }
+                                        else
+                                        {
+                                            <span class="av-pill @(elegible ? "" : "av-pill-off")">@(elegible ? "DISPONIBLE" : asignacion.CheckIn?.Estado ?? "NO DISPONIBLE")</span>
+                                            <div class="av-help">@motivo</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="av-actions">
+                                            @if (asignacion.CheckIn != null)
+                                            {
+                                                <a asp-action="Details" asp-route-id="@asignacion.Id"
+                                                   class="av-btn-light text-decoration-none">Ver constancia</a>
+                                            }
+                                            @if (elegible)
+                                            {
+                                                <a asp-action="Iniciar" asp-route-id="@asignacion.Id"
+                                                   class="av-btn-primary text-decoration-none">Iniciar check-in</a>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="av-empty">
+                                    No hay asientos confirmados @(verTodos ? "" : "en próximos vuelos"). El check-in se habilita cuando la reserva está pagada.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

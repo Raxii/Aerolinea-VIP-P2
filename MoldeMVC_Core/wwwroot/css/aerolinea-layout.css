@@ -1,0 +1,96 @@
+/* Aerolínea VIP - barra de navegación y pie de página (Fase 0)
+   Usa la paleta definitiva: #E7EBEF, #F6F8FA, #34414C, #FFFFFF.
+   Solo afecta a elementos con clases av-navbar / av-footer. */
+
+.av-navbar {
+    background: var(--av-white, #FFFFFF);
+    border-bottom: 1px solid var(--av-head, #E7EBEF);
+    box-shadow: 0 .25rem .75rem rgba(52, 65, 76, .06);
+    padding-top: .55rem;
+    padding-bottom: .55rem;
+}
+
+.av-navbar .av-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--av-text, #34414C);
+    font-weight: 800;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    word-break: normal;
+}
+
+.av-navbar .av-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--av-head, #E7EBEF);
+    color: var(--av-text, #34414C);
+    font-size: 1rem;
+}
+
+.av-navbar .nav-link,
+.av-navbar .nav-link.text-dark,
+.av-navbar .btn-link.nav-link {
+    color: var(--av-text, #34414C) !important;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: .5rem .8rem;
+    margin: .1rem .1rem;
+}
+
+.av-navbar .nav-link:hover,
+.av-navbar .nav-link:focus {
+    background: var(--av-row, #F6F8FA);
+}
+
+.av-navbar .nav-link.active,
+.av-navbar .nav-link.show {
+    background: var(--av-head, #E7EBEF);
+}
+
+.av-navbar .dropdown-menu {
+    border: 1px solid #D9E0E6;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(52, 65, 76, .10);
+    padding: .4rem;
+}
+
+.av-navbar .dropdown-item {
+    color: var(--av-text, #34414C);
+    border-radius: 8px;
+    padding: .5rem .75rem;
+    font-weight: 500;
+}
+
+.av-navbar .dropdown-item:hover,
+.av-navbar .dropdown-item:focus {
+    background: var(--av-row, #F6F8FA);
+    color: var(--av-text, #34414C);
+}
+
+.av-navbar .dropdown-header {
+    color: #71808D;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+/* Insignia de rol que muestra _LoginPartial */
+.av-navbar .badge.bg-primary {
+    background: var(--av-head, #E7EBEF) !important;
+    color: var(--av-text, #34414C);
+    border: 1px solid #D9E0E6;
+    font-weight: 700;
+}
+
+.av-footer {
+    background: var(--av-row, #F6F8FA);
+    color: var(--av-text, #34414C);
+    font-size: .9rem;
+}

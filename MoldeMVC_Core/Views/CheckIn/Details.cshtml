@@ -1,0 +1,67 @@
+@model MoldeMVC_Core.Models.Asignacion
+
+@{
+    ViewData["Title"] = "Constancia de check-in";
+    bool gestion = User.IsInRole("Superusuario") || User.IsInRole("Administrador") || User.IsInRole("Counter");
+    bool completado = Model.CheckIn?.Estado == "COMPLETADO";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reservas-form.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/compras.css" asp-append-version="true" />
+}
+
+<div class="av-page reserva-page">
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation no-imprimir">@TempData["Mensaje"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation no-imprimir">@TempData["Error"]</div>
+    }
+
+    <article class="av-card comprobante mb-4">
+        <div class="av-card-body p-4 p-md-5">
+            <div class="comprobante-cabecera mb-4">
+                <div>
+                    <div class="comprobante-marca">✈ Aerolínea VIP</div>
+                    <div class="av-help">Constancia de check-in</div>
+                </div>
+                <div class="text-md-end">
+                    <div class="comprobante-tipo">Estado</div>
+                    <span class="av-pill @(completado ? "av-pill-ok" : "av-pill-off")">@Model.CheckIn?.Estado</span>
+                    <div class="av-help mt-1">Registrado: @Model.CheckIn?.FechaRegistro.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                </div>
+            </div>
+
+            <partial name="_DatosViaje" model="Model" />
+
+            <p class="comprobante-leyenda">
+                Documento informativo de una operación académica simulada. No constituye pase de abordar.
+                Presente su documento de identidad en el aeropuerto.
+            </p>
+        </div>
+    </article>
+
+    <div class="d-flex flex-wrap gap-2 no-imprimir">
+        @if (completado)
+        {
+            <button type="button" class="av-btn-primary" onclick="window.print()">Imprimir constancia</button>
+        }
+        else
+        {
+            <a asp-action="Iniciar" asp-route-id="@Model.Id" class="av-btn-primary text-decoration-none">Realizar check-in nuevamente</a>
+        }
+        @if (gestion && completado)
+        {
+            <form asp-action="Anular" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('¿Deseas anular este check-in?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="av-btn-danger">Anular check-in</button>
+            </form>
+        }
+        <a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a>
+    </div>
+</div>

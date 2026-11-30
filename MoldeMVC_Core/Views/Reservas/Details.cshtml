@@ -100,6 +100,15 @@
 
     <div class="d-flex flex-wrap gap-2">
         <a asp-action="Index" class="av-btn-light text-decoration-none">Volver a reservas</a>
+        @* Integración con Compras (pantalla 11): continuar con el pago de la reserva. *@
+        @if (Model.Estado == "PENDIENTE")
+        {
+            <a asp-controller="Compras" asp-action="Pagar" asp-route-reservaId="@Model.Id.ToString()" class="av-btn-primary text-decoration-none">Pagar reserva</a>
+        }
+        @if (Model.Estado == "CONFIRMADA")
+        {
+            <a asp-controller="Compras" asp-action="Index" asp-route-buscar="@Model.CodigoReserva" class="av-btn-primary text-decoration-none">Ver compra y comprobantes</a>
+        }
         @if (Model.Estado == "PENDIENTE")
         {
             <form asp-action="Cancelar" asp-route-id="@Model.Id.ToString()" method="post" onsubmit="return confirm('¿Deseas cancelar esta reserva y liberar sus asientos?');">

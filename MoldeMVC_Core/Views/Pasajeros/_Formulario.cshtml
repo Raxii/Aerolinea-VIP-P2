@@ -1,0 +1,61 @@
+@model MoldeMVC_Core.Models.Pasajero
+@using MoldeMVC_Core.Models
+
+@{
+    // Formulario compartido por Create y Edit.
+    var tiposDocumento = ViewBag.TiposDocumento as IEnumerable<Catalogo> ?? Enumerable.Empty<Catalogo>();
+    string tipoSeleccionado = Model?.TipoDocumento?.Codigo ?? string.Empty;
+}
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <label for="TipoDocumento_Codigo" class="form-label av-label">Tipo de documento</label>
+        @* Sin asp-for: evita la validación implícita en inglés; el servidor valida contra el catálogo. *@
+        <select id="TipoDocumento_Codigo" name="TipoDocumento.Codigo" class="form-select av-control" required>
+            <option value="">Selecciona</option>
+            @foreach (var tipo in tiposDocumento)
+            {
+                <option value="@tipo.Codigo" selected="@(tipoSeleccionado == tipo.Codigo)">@tipo.Descripcion</option>
+            }
+        </select>
+        <span class="text-danger">@Html.ValidationMessage("TipoDocumento.Codigo")</span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="NumeroDocumento" class="form-label av-label"></label>
+        <input asp-for="NumeroDocumento" class="form-control av-control" maxlength="30" />
+        <span asp-validation-for="NumeroDocumento" class="text-danger"></span>
+        <div class="av-help">Cédula: 10 dígitos · Pasaporte: letras y números.</div>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="FechaNacimiento" class="form-label av-label"></label>
+        <input asp-for="FechaNacimiento" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control av-control" />
+        <span asp-validation-for="FechaNacimiento" class="text-danger"></span>
+        <div class="av-help">Opcional.</div>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Nombres" class="form-label av-label"></label>
+        <input asp-for="Nombres" class="form-control av-control" maxlength="100" />
+        <span asp-validation-for="Nombres" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Apellidos" class="form-label av-label"></label>
+        <input asp-for="Apellidos" class="form-control av-control" maxlength="100" />
+        <span asp-validation-for="Apellidos" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Correo" class="form-label av-label">Correo electrónico (opcional)</label>
+        <input asp-for="Correo" type="email" class="form-control av-control" maxlength="150" />
+        <span asp-validation-for="Correo" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Telefono" class="form-label av-label">Teléfono (opcional)</label>
+        <input asp-for="Telefono" class="form-control av-control" maxlength="30" />
+        <span asp-validation-for="Telefono" class="text-danger"></span>
+    </div>
+</div>

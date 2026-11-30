@@ -1,0 +1,78 @@
+@model IEnumerable<Microsoft.AspNetCore.Identity.IdentityRole>
+
+@{
+    ViewData["Title"] = "Gestión de permisos";
+    var cantidadPermisos = ViewBag.CantidadPermisos as Dictionary<string, int> ?? new Dictionary<string, int>();
+    var cantidadUsuarios = ViewBag.CantidadUsuarios as Dictionary<string, int> ?? new Dictionary<string, int>();
+    int totalPermisos = ViewBag.TotalPermisos is int total ? total : 0;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Gestión de permisos</h1>
+        <p>Elige un rol para configurar qué módulos puede ver, crear, actualizar o eliminar.</p>
+    </div>
+
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation">@TempData["Mensaje"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="table-responsive">
+                <table class="table av-table">
+                    <thead>
+                        <tr>
+                            <th>Rol</th>
+                            <th>Usuarios</th>
+                            <th>Permisos activos</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rol in Model)
+                        {
+                            bool esSuperusuario = rol.Name == "Superusuario";
+                            cantidadPermisos.TryGetValue(rol.Id, out var permisos);
+                            cantidadUsuarios.TryGetValue(rol.Id, out var usuarios);
+                            <tr>
+                                <td class="fw-semibold">@rol.Name</td>
+                                <td>@usuarios</td>
+                                <td>
+                                    @if (esSuperusuario)
+                                    {
+                                        <span class="av-pill av-pill-ok">Acceso total</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="av-pill @(permisos > 0 ? "" : "av-pill-off")">@permisos de @totalPermisos</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="av-actions">
+                                        <a asp-action="Index" asp-route-rolId="@rol.Id" class="av-btn-light text-decoration-none">
+                                            @(esSuperusuario ? "Ver permisos" : "Gestionar permisos")
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.Any())
+                        {
+                            <tr><td colspan="4" class="av-empty">No hay roles registrados.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

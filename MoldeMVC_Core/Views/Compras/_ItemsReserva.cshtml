@@ -1,0 +1,67 @@
+@model IEnumerable<MoldeMVC_Core.Models.Asignacion>
+@using MoldeMVC_Core.Models
+
+@{
+    // Tabla de pasajeros, vuelos y asientos usada en Pagar, Confirmación, Detalle y Comprobante.
+    var pasajeros = ViewBag.PasajerosRef as Dictionary<string, Pasajero> ?? new Dictionary<string, Pasajero>();
+    var vuelos = ViewBag.VuelosRef as Dictionary<string, Vuelo> ?? new Dictionary<string, Vuelo>();
+    var aeronaves = ViewBag.AeronavesRef as Dictionary<string, Aeronave> ?? new Dictionary<string, Aeronave>();
+    bool mostrarEstado = ViewData["MostrarEstado"] is bool valor && valor;
+}
+
+<div class="table-responsive">
+    <table class="table av-table align-middle">
+        <thead>
+            <tr>
+                <th>Pasajero</th>
+                <th>Vuelo</th>
+                <th>Fecha y horario</th>
+                <th>Asiento</th>
+                @if (mostrarEstado)
+                {
+                    <th>Estado</th>
+                }
+                <th class="text-end">Importe</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var asignacion in Model)
+            {
+                pasajeros.TryGetValue(asignacion.PasajeroId.ToString(), out var pasajero);
+                vuelos.TryGetValue(asignacion.VueloId.ToString(), out var vuelo);
+                Aeronave? aeronave = null;
+                if (vuelo?.Aeronave != null)
+                {
+                    aeronaves.TryGetValue(vuelo.Aeronave.AeronaveId.ToString(), out aeronave);
+                }
+                var asiento = aeronave?.Asientos?.FirstOrDefault(a => a.NumeroAsiento == asignacion.NumeroAsiento);
+                <tr>
+                    <td>
+                        <div class="fw-semibold">@(pasajero == null ? "Pasajero no encontrado" : pasajero.Nombres + " " + pasajero.Apellidos)</div>
+                        <div class="av-help">@(pasajero?.TipoDocumento?.Descripcion) @pasajero?.NumeroDocumento</div>
+                    </td>
+                    <td>
+                        <div class="fw-bold">@vuelo?.Ruta?.Origen?.CodigoIATA → @vuelo?.Ruta?.Destino?.CodigoIATA</div>
+                        <div class="av-help">@vuelo?.Ruta?.Origen?.Localidad · @vuelo?.Ruta?.Destino?.Localidad</div>
+                    </td>
+                    <td>
+                        <div>@vuelo?.FechaOperacion.ToString("dd/MM/yyyy")</div>
+                        <div class="av-help">@vuelo?.Frecuencia?.HoraSalida – @vuelo?.Frecuencia?.HoraLlegada</div>
+                    </td>
+                    <td><span class="av-pill">@(asiento?.Codigo ?? "Asiento " + asignacion.NumeroAsiento)</span></td>
+                    @if (mostrarEstado)
+                    {
+                        <td>
+                            <span class="av-pill @(asignacion.Estado == "CONFIRMADA" ? "av-pill-ok" : asignacion.Estado == "CANCELADA" || asignacion.Estado == "LIBERADA" ? "av-pill-off" : "")">@asignacion.Estado</span>
+                        </td>
+                    }
+                    <td class="text-end">$ @asignacion.ImporteTramo.ToString("N2")</td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="@(mostrarEstado ? 6 : 5)" class="av-empty">No hay asientos asociados.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

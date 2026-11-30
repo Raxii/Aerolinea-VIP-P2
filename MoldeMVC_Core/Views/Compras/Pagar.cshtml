@@ -1,0 +1,153 @@
+@model MoldeMVC_Core.Models.PagoCompra
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Compra y pago";
+    var reserva = ViewBag.Reserva as Reserva;
+    var asignaciones = ViewBag.Asignaciones as IEnumerable<Asignacion> ?? Enumerable.Empty<Asignacion>();
+    var compraPendiente = ViewBag.CompraPendiente as Compra;
+    var metodos = ViewBag.MetodosPago as IEnumerable<Catalogo> ?? Enumerable.Empty<Catalogo>();
+    var marcas = ViewBag.MarcasTarjeta as IEnumerable<Catalogo> ?? Enumerable.Empty<Catalogo>();
+    double total = ViewBag.Total is double valor ? valor : 0;
+    var intentosRechazados = (compraPendiente?.Pagos ?? new List<PagoCompra>())
+        .Where(p => p.Estado == "RECHAZADO")
+        .OrderByDescending(p => p.FechaPago)
+        .ToList();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/compras.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Compra de la reserva @reserva?.CodigoReserva</h1>
+        <p>Revisa el resumen y completa el pago simulado para confirmar tus asientos.</p>
+    </div>
+
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation">@TempData["Mensaje"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    @if (reserva?.FechaExpiracion != null)
+    {
+        <div class="alert alert-info av-validation">
+            Los asientos están reservados hasta las <strong>@reserva.FechaExpiracion.Value.ToLocalTime().ToString("HH:mm")</strong>
+            del @reserva.FechaExpiracion.Value.ToLocalTime().ToString("dd/MM/yyyy"). Después de esa hora se liberan.
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <section class="av-card mb-4">
+                <div class="av-card-head">Resumen de la compra</div>
+                <div class="av-card-body">
+                    <partial name="_ItemsReserva" model="asignaciones" />
+
+                    <div class="compra-total">
+                        <span>Total a pagar</span>
+                        <strong>$ @total.ToString("N2") USD</strong>
+                    </div>
+                    <div class="av-help mt-2">El importe se calcula con la tarifa de cada asiento reservado.</div>
+                </div>
+            </section>
+
+            @if (intentosRechazados.Any())
+            {
+                <section class="av-card mb-4">
+                    <div class="av-card-head">Intentos anteriores</div>
+                    <div class="av-card-body">
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var intento in intentosRechazados)
+                            {
+                                <li class="mb-1">
+                                    <span class="av-pill av-pill-off">RECHAZADO</span>
+                                    @intento.MarcaTarjeta •••• @intento.UltimosCuatroDigitos ·
+                                    @intento.FechaPago.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </section>
+            }
+        </div>
+
+        <div class="col-lg-5">
+            <section class="av-card">
+                <div class="av-card-head">Pago simulado</div>
+                <div class="av-card-body">
+                    <div class="alert alert-secondary av-validation small">
+                        Simulación académica: no se realiza ningún cargo real y no se guarda el número de la tarjeta,
+                        solo sus últimos cuatro dígitos. Una tarjeta terminada en <strong>0000</strong> simula un pago rechazado.
+                    </div>
+
+                    <form id="form-pago" asp-action="Pagar" asp-route-reservaId="@reserva?.Id" method="post" autocomplete="off">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="claveIdempotencia" value="@ViewBag.ClaveIdempotencia" />
+
+                        @if (!ViewData.ModelState.IsValid)
+                        {
+                            <div asp-validation-summary="All" class="alert alert-danger av-validation" role="alert"></div>
+                        }
+
+                        <div class="mb-3">
+                            <label for="MetodoPago" class="form-label av-label">Método de pago</label>
+                            <select id="MetodoPago" name="MetodoPago" class="form-select av-control" required>
+                                <option value="">Selecciona</option>
+                                @foreach (var metodo in metodos)
+                                {
+                                    <option value="@metodo.Codigo" selected="@(Model?.MetodoPago == metodo.Codigo)">@metodo.Descripcion</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="MarcaTarjeta" class="form-label av-label">Marca de la tarjeta</label>
+                            <select id="MarcaTarjeta" name="MarcaTarjeta" class="form-select av-control" required>
+                                <option value="" data-longitud="0">Selecciona</option>
+                                @foreach (var marca in marcas)
+                                {
+                                    <option value="@marca.Codigo"
+                                            data-longitud="@((int)(marca.LongitudNumero ?? 0))"
+                                            data-prefijos="@marca.PrefijosReferencia"
+                                            selected="@(Model?.MarcaTarjeta == marca.Codigo)">@marca.Descripcion</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="numeroTarjeta" class="form-label av-label">Número de tarjeta de prueba</label>
+                            <input id="numeroTarjeta" name="numeroTarjeta" class="form-control av-control"
+                                   inputmode="numeric" autocomplete="off" maxlength="23" required
+                                   placeholder="Solo dígitos" />
+                            <div id="ayuda-tarjeta" class="av-help">Selecciona la marca para ver la cantidad de dígitos.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="NombreTitular" class="form-label av-label">Nombre del titular</label>
+                            <input id="NombreTitular" name="NombreTitular" value="@Model?.NombreTitular"
+                                   class="form-control av-control" maxlength="100" required
+                                   placeholder="Como aparece en la tarjeta" />
+                        </div>
+
+                        <div class="d-grid gap-2 mt-4">
+                            <button id="boton-pagar" class="av-btn-primary" type="submit">Pagar $ @total.ToString("N2")</button>
+                            <a asp-controller="Reservas" asp-action="Details" asp-route-id="@reserva?.Id"
+                               class="av-btn-light text-decoration-none text-center">Volver a la reserva</a>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/compras-pago.js" asp-append-version="true"></script>
+}
