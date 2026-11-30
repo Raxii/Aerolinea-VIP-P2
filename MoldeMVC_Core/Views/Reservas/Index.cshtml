@@ -47,6 +47,7 @@
                         <tr>
                             <th>Código de reserva</th>
                             <th>Fecha de creación</th>
+                            <th>Vencimiento</th>
                             <th>Pasajeros / asientos</th>
                             <th>Estado</th>
                             <th class="text-end">Acciones</th>
@@ -66,6 +67,16 @@
                                     </td>
                                     <td>@reserva.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                                     <td>
+                                        @if (reserva.Estado == "PENDIENTE" && reserva.FechaExpiracion.HasValue)
+                                        {
+                                            <span>@reserva.FechaExpiracion.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="av-help">—</span>
+                                        }
+                                    </td>
+                                    <td>
                                         <strong>@asignaciones.Count</strong> pasajero(s)
                                         <div class="av-help">@string.Join(", ", asignaciones.OrderBy(a => a.NumeroAsiento).Select(a => "Asiento " + a.NumeroAsiento))</div>
                                     </td>
@@ -73,6 +84,10 @@
                                     <td>
                                         <div class="av-actions">
                                             <a asp-action="Details" asp-route-id="@key" class="av-btn-light text-decoration-none">Ver detalle</a>
+                                            @if (reserva.Estado == "PENDIENTE")
+                                            {
+                                                <a asp-controller="Compras" asp-action="Pagar" asp-route-reservaId="@key" class="av-btn-primary text-decoration-none">Completar compra</a>
+                                            }
                                         </div>
                                     </td>
                                 </tr>
@@ -80,7 +95,7 @@
                         }
                         else
                         {
-                            <tr><td colspan="5" class="av-empty">Todavía no tienes reservas registradas.</td></tr>
+                            <tr><td colspan="6" class="av-empty">Todavía no tienes reservas registradas.</td></tr>
                         }
                     </tbody>
                 </table>

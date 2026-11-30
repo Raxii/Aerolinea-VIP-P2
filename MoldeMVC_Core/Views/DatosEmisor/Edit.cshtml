@@ -1,24 +1,65 @@
 @model MoldeMVC_Core.Models.DatosEmisor
 @{
-    ViewData["Title"] = "Editar Datos del emisor";
+    ViewData["Title"] = "Editar datos del emisor";
 }
-<div class="container py-4">
-    <div class="mb-3"><h1 class="h3 mb-1">Editar Datos del emisor</h1><p class="text-muted mb-0">Complete los campos y guarde los cambios.</p></div>
-    <div class="card border-0 shadow-sm">
-        <div class="card-body p-4">
-            <form asp-action="Edit" method="post">
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Editar datos del emisor</h1>
+        <p>Actualiza la información comercial y tributaria.</p>
+    </div>
+    <div class="av-card">
+        <div class="av-card-head">Información comercial y tributaria</div>
+        <div class="av-card-body">
+            <form asp-action="Edit" asp-route-id="@Model.Id.ToString()" method="post">
                 <input type="hidden" name="id" value="@Model.Id.ToString()" />
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                @if (ViewData.ModelState.ErrorCount > 0)
+                {
+                    <div asp-validation-summary="All"
+                         class="alert alert-danger"
+                         role="alert">
+                    </div>
+                }
                 <div class="row g-3">
-                    <div class="col-md-6"><label asp-for="IdSql" class="form-label">ID SQL</label><input asp-for="IdSql" type="number" class="form-control" /><span asp-validation-for="IdSql" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="NombreComercial" class="form-label">Nombre comercial</label><input asp-for="NombreComercial" class="form-control" /><span asp-validation-for="NombreComercial" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="Identificacion" class="form-label">Identificación</label><input asp-for="Identificacion" class="form-control" /><span asp-validation-for="Identificacion" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="Direccion" class="form-label">Dirección</label><input asp-for="Direccion" class="form-control" /><span asp-validation-for="Direccion" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="Telefono" class="form-label">Teléfono</label><input asp-for="Telefono" type="text" class="form-control" /><span asp-validation-for="Telefono" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="Correo" class="form-label">Correo</label><input asp-for="Correo" type="email" class="form-control" /><span asp-validation-for="Correo" class="text-danger"></span></div>
-                    <div class="col-md-6"><label asp-for="LeyendaComprobante" class="form-label">Leyenda del comprobante</label><input asp-for="LeyendaComprobante" class="form-control" /><span asp-validation-for="LeyendaComprobante" class="text-danger"></span></div>
+                    <div class="col-md-6">
+                        <label asp-for="NombreComercial" class="form-label av-label"></label>
+                        <input asp-for="NombreComercial" class="form-control av-control" placeholder="Nombre comercial de la aerolínea" />
+                        <span asp-validation-for="NombreComercial" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Identificacion" class="form-label av-label"></label>
+                        <input asp-for="Identificacion" class="form-control av-control" placeholder="RUC o identificación tributaria" />
+                        <span asp-validation-for="Identificacion" class="text-danger"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Direccion" class="form-label av-label"></label>
+                        <input asp-for="Direccion" class="form-control av-control" />
+                        <span asp-validation-for="Direccion" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Telefono" class="form-label av-label"></label>
+                        <input asp-for="Telefono" type="tel" class="form-control av-control" />
+                        <span asp-validation-for="Telefono" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Correo" class="form-label av-label"></label>
+                        <input asp-for="Correo" type="email" class="form-control av-control" />
+                        <span asp-validation-for="Correo" class="text-danger"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="LeyendaComprobante" class="form-label av-label"></label>
+                        <textarea asp-for="LeyendaComprobante" class="form-control av-control" rows="3"
+                                  placeholder="Leyenda que aparecerá en los comprobantes"></textarea>
+                        <span asp-validation-for="LeyendaComprobante" class="text-danger"></span>
+                    </div>
                 </div>
-                <div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button><a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a></div>
+                <div class="av-help mt-3">El código interno y el identificador MongoDB se conservan sin cambios.</div>
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="av-btn-primary">Guardar cambios</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Cancelar</a>
+                </div>
             </form>
         </div>
     </div>
