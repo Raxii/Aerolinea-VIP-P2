@@ -312,6 +312,207 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // =====================================================
+        // PASAJERO REPETIDO EN EL VUELO (RF-017)
+        // =====================================================
+
+        private async Task<bool> ValidarPasajeroEnVueloAsync(
+            Asignacion modelo,
+            ObjectId? asignacionActual = null)
+        {
+            var estados = await ObtenerEstadosQueOcupanInventarioAsync();
+
+            var filtro = Builders<Asignacion>.Filter.And(
+                Builders<Asignacion>.Filter.Eq(x => x.VueloId, modelo.VueloId),
+                Builders<Asignacion>.Filter.Eq(x => x.PasajeroId, modelo.PasajeroId),
+                Builders<Asignacion>.Filter.In(x => x.Estado, estados));
+
+            if (asignacionActual.HasValue)
+            {
+                filtro &= Builders<Asignacion>.Filter.Ne(
+                    x => x.Id,
+                    asignacionActual.Value);
+            }
+
+            bool repetido = await _context.Asignaciones
+                .Find(filtro)
+                .Limit(1)
+                .AnyAsync();
+
+            if (repetido)
+            {
+                ModelState.AddModelError(
+                    "pasajeroId",
+                    "Este pasajero ya tiene un asiento asignado en el vuelo seleccionado.");
+
+                return false;
+            }
+
+            return true;
+        }
+
+        // =====================================================
+        // IDSQL AUTOMÁTICO
+        // =====================================================
+
+        private async Task<int> SiguienteIdAsignacionAsync()
+        {
+            int ultimo = await _context.Asignaciones
+                .Find(Builders<Asignacion>.Filter.Empty)
+                .SortByDescending(x => x.IdSql)
+                .Project(x => x.IdSql)
+                .FirstOrDefaultAsync();
+
+            return ultimo + 1;
+        }
+
+        // Datos que el usuario nunca escribe: se generan o se validan en el servidor.
+        // Se quitan antes de validar las referencias para conservar sus mensajes.
+        private void LimpiarCamposDelServidor()
+        {
+            foreach (var clave in new[]
+            {
+                nameof(Asignacion.Id),
+                nameof(Asignacion.IdSql),
+                nameof(Asignacion.ReservaId),
+                nameof(Asignacion.PasajeroId),
+                nameof(Asignacion.VueloId),
+                nameof(Asignacion.ImporteTramo),
+                nameof(Asignacion.Estado),
+                nameof(Asignacion.FechaAsignacion),
+                nameof(Asignacion.CheckIn)
+            })
+            {
+                ModelState.Remove(clave);
+            }
+        }
+
+        // =====================================================
+        // LISTAS PARA LOS FORMULARIOS
+        // =====================================================
+
+        private async Task PrepararListasAsync(
+            string? reservaId = null,
+            string? pasajeroId = null,
+            string? vueloId = null)
+        {
+            var filtroReservas = Builders<Reserva>.Filter.Eq(
+                x => x.Estado, "PENDIENTE");
+
+            // Un pasajero solo ve sus propias reservas.
+            if (!PuedeGestionar())
+            {
+                filtroReservas &= Builders<Reserva>.Filter.Eq(
+                    x => x.UsuarioId, UsuarioActual());
+            }
+
+            var reservas = await _context.Reservas
+                .Find(filtroReservas)
+                .SortByDescending(x => x.FechaCreacion)
+                .ToListAsync();
+
+            List<Pasajero> pasajeros;
+
+            if (PuedeGestionar())
+            {
+                pasajeros = await _context.Pasajeros
+                    .Find(Builders<Pasajero>.Filter.Empty)
+                    .SortBy(x => x.Apellidos)
+                    .ThenBy(x => x.Nombres)
+                    .ToListAsync();
+            }
+            else
+            {
+                // Privacidad: el pasajero solo ve a las personas de sus reservas.
+                string usuarioId = UsuarioActual();
+
+                var reservasPropias = await _context.Reservas
+                    .Find(x => x.UsuarioId == usuarioId)
+                    .Project(x => x.Id)
+                    .ToListAsync();
+
+                var pasajerosPropios = reservasPropias.Count == 0
+                    ? new List<ObjectId>()
+                    : await _context.Asignaciones
+                        .Find(Builders<Asignacion>.Filter.In(x => x.ReservaId, reservasPropias))
+                        .Project(x => x.PasajeroId)
+                        .ToListAsync();
+
+                pasajeros = pasajerosPropios.Count == 0
+                    ? new List<Pasajero>()
+                    : await _context.Pasajeros
+                        .Find(Builders<Pasajero>.Filter.In(x => x.Id, pasajerosPropios.Distinct()))
+                        .SortBy(x => x.Apellidos)
+                        .ThenBy(x => x.Nombres)
+                        .ToListAsync();
+            }
+
+            // Mismas condiciones que valida AsignarReferenciasAsync.
+            var vuelos = await _context.Vuelos
+                .Find(x => (x.Estado == "PROGRAMADO" || x.Estado == "CONFIRMADO")
+                    && x.Aeronave != null)
+                .SortBy(x => x.FechaOperacion)
+                .ToListAsync();
+
+            ViewBag.Reservas = reservas;
+            ViewBag.Pasajeros = pasajeros;
+            ViewBag.Vuelos = vuelos
+                .Where(x => x.FechaOperacion > DateTime.Now)
+                .ToList();
+
+            ViewBag.ReservaId = reservaId ?? string.Empty;
+            ViewBag.PasajeroId = pasajeroId ?? string.Empty;
+            ViewBag.VueloId = vueloId ?? string.Empty;
+        }
+
+        // =====================================================
+        // NOMBRES PARA MOSTRAR (en lugar de ObjectId)
+        // =====================================================
+
+        private async Task CargarReferenciasAsync(IEnumerable<Asignacion> asignaciones)
+        {
+            var lista = asignaciones.ToList();
+
+            var reservaIds = lista.Select(x => x.ReservaId).Distinct().ToList();
+            var pasajeroIds = lista.Select(x => x.PasajeroId).Distinct().ToList();
+            var vueloIds = lista.Select(x => x.VueloId).Distinct().ToList();
+
+            var reservas = reservaIds.Count == 0
+                ? new List<Reserva>()
+                : await _context.Reservas
+                    .Find(Builders<Reserva>.Filter.In(x => x.Id, reservaIds))
+                    .ToListAsync();
+
+            var pasajeros = pasajeroIds.Count == 0
+                ? new List<Pasajero>()
+                : await _context.Pasajeros
+                    .Find(Builders<Pasajero>.Filter.In(x => x.Id, pasajeroIds))
+                    .ToListAsync();
+
+            var vuelos = vueloIds.Count == 0
+                ? new List<Vuelo>()
+                : await _context.Vuelos
+                    .Find(Builders<Vuelo>.Filter.In(x => x.Id, vueloIds))
+                    .ToListAsync();
+
+            var aeronaveIds = vuelos
+                .Where(x => x.Aeronave != null)
+                .Select(x => x.Aeronave!.AeronaveId)
+                .Distinct()
+                .ToList();
+
+            var aeronaves = aeronaveIds.Count == 0
+                ? new List<Aeronave>()
+                : await _context.Aeronaves
+                    .Find(Builders<Aeronave>.Filter.In(x => x.Id, aeronaveIds))
+                    .ToListAsync();
+
+            ViewBag.ReservasRef = reservas.ToDictionary(x => x.Id.ToString());
+            ViewBag.PasajerosRef = pasajeros.ToDictionary(x => x.Id.ToString());
+            ViewBag.VuelosRef = vuelos.ToDictionary(x => x.Id.ToString());
+            ViewBag.AeronavesRef = aeronaves.ToDictionary(x => x.Id.ToString());
+        }
+
+        // =====================================================
         // INDEX
         // =====================================================
 
@@ -349,18 +550,35 @@ namespace MoldeMVC_Core.Controllers
                         .ToListAsync();
             }
 
+            await CargarReferenciasAsync(datos);
+
             if (!string.IsNullOrWhiteSpace(buscar))
             {
                 buscar = buscar.Trim();
+
+                var reservasRef = ViewBag.ReservasRef as Dictionary<string, Reserva>
+                    ?? new Dictionary<string, Reserva>();
+                var pasajerosRef = ViewBag.PasajerosRef as Dictionary<string, Pasajero>
+                    ?? new Dictionary<string, Pasajero>();
+                var vuelosRef = ViewBag.VuelosRef as Dictionary<string, Vuelo>
+                    ?? new Dictionary<string, Vuelo>();
 
                 datos = datos.Where(x =>
                     x.Estado.Contains(
                         buscar,
                         StringComparison.OrdinalIgnoreCase)
 
-                    || x.NumeroAsiento.ToString().Contains(buscar)
+                    || (reservasRef.TryGetValue(x.ReservaId.ToString(), out var r)
+                        && (r.CodigoReserva ?? "").Contains(
+                            buscar, StringComparison.OrdinalIgnoreCase))
 
-                    || x.IdSql.ToString().Contains(buscar)
+                    || (pasajerosRef.TryGetValue(x.PasajeroId.ToString(), out var p)
+                        && ($"{p.Nombres} {p.Apellidos} {p.NumeroDocumento}").Contains(
+                            buscar, StringComparison.OrdinalIgnoreCase))
+
+                    || (vuelosRef.TryGetValue(x.VueloId.ToString(), out var v)
+                        && ($"{v.Ruta?.Origen?.CodigoIATA} {v.Ruta?.Destino?.CodigoIATA} {v.FechaOperacion:dd/MM/yyyy}").Contains(
+                            buscar, StringComparison.OrdinalIgnoreCase))
                 ).ToList();
             }
 
@@ -389,6 +607,7 @@ namespace MoldeMVC_Core.Controllers
             if (!await PuedeConsultarReservaAsync(dato.ReservaId))
                 return Forbid();
 
+            await CargarReferenciasAsync(new[] { dato });
             return View(dato);
         }
 
@@ -399,8 +618,11 @@ namespace MoldeMVC_Core.Controllers
         [Authorize(Roles =
             "Superusuario,Administrador,Counter,Pasajero")]
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create(string? reservaId)
         {
+            // Permite llegar desde una reserva con la reserva ya seleccionada.
+            await PrepararListasAsync(reservaId);
+
             return View(new Asignacion
             {
                 FechaAsignacion = DateTime.UtcNow,
@@ -423,6 +645,8 @@ namespace MoldeMVC_Core.Controllers
             string? pasajeroId,
             string? vueloId)
         {
+            LimpiarCamposDelServidor();
+
             await AsignarReferenciasAsync(
                 modelo,
                 reservaId,
@@ -436,34 +660,24 @@ namespace MoldeMVC_Core.Controllers
             // El check-in se realiza en su proceso correspondiente.
             modelo.CheckIn = null;
 
-            if (modelo.IdSql <= 0)
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.IdSql),
-                    "Ingrese un código SQL válido.");
-            }
-
-            var duplicado = await _context.Asignaciones
-                .Find(x => x.IdSql == modelo.IdSql)
-                .Limit(1)
-                .AnyAsync();
-
-            if (duplicado)
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.IdSql),
-                    "Ya existe una asignación con ese código.");
-            }
-
             if (ModelState.IsValid)
                 await ValidarAsientoAsync(modelo);
 
+            if (ModelState.IsValid)
+                await ValidarPasajeroEnVueloAsync(modelo);
+
             if (!ModelState.IsValid)
+            {
+                await PrepararListasAsync(reservaId, pasajeroId, vueloId);
                 return View(modelo);
+            }
 
             try
             {
                 modelo.Id = ObjectId.GenerateNewId();
+
+                // El código de registro se genera; nunca lo escribe el usuario.
+                modelo.IdSql = await SiguienteIdAsignacionAsync();
 
                 modelo.FechaAsignacion = DateTime.UtcNow;
 
@@ -478,8 +692,9 @@ namespace MoldeMVC_Core.Controllers
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    "No se pudo guardar la asignación en MongoDB.");
+                    "No se pudo guardar la asignación. Inténtalo nuevamente.");
 
+                await PrepararListasAsync(reservaId, pasajeroId, vueloId);
                 return View(modelo);
             }
         }
@@ -512,9 +727,10 @@ namespace MoldeMVC_Core.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            ViewBag.ReservaId = dato.ReservaId.ToString();
-            ViewBag.PasajeroId = dato.PasajeroId.ToString();
-            ViewBag.VueloId = dato.VueloId.ToString();
+            await PrepararListasAsync(
+                dato.ReservaId.ToString(),
+                dato.PasajeroId.ToString(),
+                dato.VueloId.ToString());
 
             return View(dato);
         }
@@ -552,7 +768,10 @@ namespace MoldeMVC_Core.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            LimpiarCamposDelServidor();
+
             modelo.Id = oid;
+            modelo.IdSql = original.IdSql;
             modelo.Estado = "PENDIENTE";
             modelo.CheckIn = null;
             modelo.FechaAsignacion = original.FechaAsignacion;
@@ -563,36 +782,15 @@ namespace MoldeMVC_Core.Controllers
                 pasajeroId,
                 vueloId);
 
-            var duplicado = await _context.Asignaciones
-                .Find(x =>
-                    x.IdSql == modelo.IdSql &&
-                    x.Id != oid)
-                .Limit(1)
-                .AnyAsync();
-
-            if (duplicado)
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.IdSql),
-                    "El código SQL pertenece a otra asignación.");
-            }
-
-            if (modelo.IdSql <= 0)
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.IdSql),
-                    "El código SQL debe ser mayor que cero.");
-            }
-
             if (ModelState.IsValid)
                 await ValidarAsientoAsync(modelo, oid);
 
+            if (ModelState.IsValid)
+                await ValidarPasajeroEnVueloAsync(modelo, oid);
+
             if (!ModelState.IsValid)
             {
-                ViewBag.ReservaId = reservaId;
-                ViewBag.PasajeroId = pasajeroId;
-                ViewBag.VueloId = vueloId;
-
+                await PrepararListasAsync(reservaId, pasajeroId, vueloId);
                 return View(modelo);
             }
 
@@ -617,10 +815,7 @@ namespace MoldeMVC_Core.Controllers
                     string.Empty,
                     "No se pudo actualizar la asignación.");
 
-                ViewBag.ReservaId = reservaId;
-                ViewBag.PasajeroId = pasajeroId;
-                ViewBag.VueloId = vueloId;
-
+                await PrepararListasAsync(reservaId, pasajeroId, vueloId);
                 return View(modelo);
             }
         }
@@ -655,6 +850,7 @@ namespace MoldeMVC_Core.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            await CargarReferenciasAsync(new[] { dato });
             return View(dato);
         }
 

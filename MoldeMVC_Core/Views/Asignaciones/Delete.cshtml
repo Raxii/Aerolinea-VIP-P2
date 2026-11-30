@@ -1,5 +1,54 @@
 @model MoldeMVC_Core.Models.Asignacion
+@using MoldeMVC_Core.Models
+
 @{
-    ViewData["Title"] = "Eliminar Asignaciones";
+    ViewData["Title"] = "Cancelar asignación";
+    var reservas = ViewBag.ReservasRef as Dictionary<string, Reserva> ?? new Dictionary<string, Reserva>();
+    var pasajeros = ViewBag.PasajerosRef as Dictionary<string, Pasajero> ?? new Dictionary<string, Pasajero>();
+    var vuelos = ViewBag.VuelosRef as Dictionary<string, Vuelo> ?? new Dictionary<string, Vuelo>();
+    var aeronaves = ViewBag.AeronavesRef as Dictionary<string, Aeronave> ?? new Dictionary<string, Aeronave>();
+
+    reservas.TryGetValue(Model.ReservaId.ToString(), out var reserva);
+    pasajeros.TryGetValue(Model.PasajeroId.ToString(), out var pasajero);
+    vuelos.TryGetValue(Model.VueloId.ToString(), out var vuelo);
+    Aeronave? aeronave = null;
+    if (vuelo?.Aeronave != null)
+    {
+        aeronaves.TryGetValue(vuelo.Aeronave.AeronaveId.ToString(), out aeronave);
+    }
+    var asiento = aeronave?.Asientos?.FirstOrDefault(a => a.NumeroAsiento == Model.NumeroAsiento);
 }
-<div class="container py-4"><div class="card border-danger shadow-sm"><div class="card-header bg-danger text-white"><h1 class="h5 mb-0">Confirmar eliminación</h1></div><div class="card-body"><p>¿Está seguro de eliminar este registro?</p><h2 class="h5">@("Asignación #" + Model.IdSql + " - asiento " + Model.NumeroAsiento)</h2><p class="text-muted small">Esta acción no se puede deshacer.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id.ToString()" /><button type="submit" class="btn btn-danger">Sí, eliminar</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Cancelar</a></form></div></div></div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>Cancelar asignación</h1>
+        <p>El asiento quedará libre y el registro se conserva en el historial.</p>
+    </div>
+
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="alert alert-warning av-validation">
+                La asignación pasará a estado CANCELADA. No se elimina el documento.
+            </div>
+
+            <h3 class="mb-2">@(pasajero == null ? "Pasajero no encontrado" : pasajero.Nombres + " " + pasajero.Apellidos)</h3>
+            <p class="text-muted mb-1">
+                Reserva @(reserva?.CodigoReserva ?? "—") ·
+                @(vuelo == null ? "vuelo no disponible" : $"{vuelo.Ruta?.Origen?.CodigoIATA} → {vuelo.Ruta?.Destino?.CodigoIATA} · {vuelo.FechaOperacion:dd/MM/yyyy}")
+            </p>
+            <p class="text-muted">Asiento @(asiento?.Codigo ?? Model.NumeroAsiento.ToString()) · $ @Model.ImporteTramo.ToString("N2")</p>
+
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button class="av-btn-danger" type="submit">Confirmar cancelación</button>
+                    <a asp-action="Details" asp-route-id="@Model.Id" class="av-btn-light text-decoration-none">Volver</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

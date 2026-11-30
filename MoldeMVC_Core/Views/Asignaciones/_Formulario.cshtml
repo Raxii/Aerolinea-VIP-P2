@@ -1,0 +1,86 @@
+@model MoldeMVC_Core.Models.Asignacion
+@using MoldeMVC_Core.Models
+
+@{
+    // Formulario compartido por Create y Edit. Sin ObjectId ni IdSql visibles:
+    // las listas muestran códigos, nombres y trayectos.
+    var reservas = ViewBag.Reservas as IEnumerable<Reserva> ?? Enumerable.Empty<Reserva>();
+    var pasajeros = ViewBag.Pasajeros as IEnumerable<Pasajero> ?? Enumerable.Empty<Pasajero>();
+    var vuelos = ViewBag.Vuelos as IEnumerable<Vuelo> ?? Enumerable.Empty<Vuelo>();
+    string reservaSel = ViewBag.ReservaId as string ?? string.Empty;
+    string pasajeroSel = ViewBag.PasajeroId as string ?? string.Empty;
+    string vueloSel = ViewBag.VueloId as string ?? string.Empty;
+
+    string HoraCorta(string? hora) =>
+        string.IsNullOrWhiteSpace(hora) ? "--:--" : (hora.Length >= 5 ? hora[..5] : hora);
+}
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label for="reservaId" class="form-label av-label">Reserva</label>
+        <select id="reservaId" name="reservaId" class="form-select av-control" required>
+            <option value="">Selecciona una reserva pendiente</option>
+            @foreach (var reserva in reservas)
+            {
+                <option value="@reserva.Id" selected="@(reservaSel == reserva.Id.ToString())">
+                    @(reserva.CodigoReserva ?? "Reserva sin código") · creada @reserva.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                    @(reserva.FechaExpiracion.HasValue ? " · vence " + reserva.FechaExpiracion.Value.ToLocalTime().ToString("HH:mm") : "")
+                </option>
+            }
+        </select>
+        <span class="text-danger">@Html.ValidationMessage("reservaId")</span>
+        <div class="av-help">Solo se muestran reservas en estado PENDIENTE.</div>
+    </div>
+
+    <div class="col-md-6">
+        <label for="pasajeroId" class="form-label av-label">Pasajero</label>
+        <select id="pasajeroId" name="pasajeroId" class="form-select av-control" required>
+            <option value="">Selecciona un pasajero</option>
+            @foreach (var pasajero in pasajeros)
+            {
+                <option value="@pasajero.Id" selected="@(pasajeroSel == pasajero.Id.ToString())">
+                    @pasajero.Apellidos @pasajero.Nombres · @(pasajero.TipoDocumento?.Descripcion ?? "Documento") @pasajero.NumeroDocumento
+                </option>
+            }
+        </select>
+        <span class="text-danger">@Html.ValidationMessage("pasajeroId")</span>
+        @if (!pasajeros.Any())
+        {
+            <div class="av-help">No hay pasajeros disponibles. Regístralos desde la reserva.</div>
+        }
+    </div>
+
+    <div class="col-12">
+        <label for="vueloId" class="form-label av-label">Vuelo</label>
+        <select id="vueloId" name="vueloId" class="form-select av-control" required>
+            <option value="">Selecciona un vuelo programado</option>
+            @foreach (var vuelo in vuelos)
+            {
+                <option value="@vuelo.Id" selected="@(vueloSel == vuelo.Id.ToString())">
+                    @vuelo.Ruta?.Origen?.CodigoIATA → @vuelo.Ruta?.Destino?.CodigoIATA ·
+                    @vuelo.FechaOperacion.ToString("dd/MM/yyyy") ·
+                    @HoraCorta(vuelo.Frecuencia?.HoraSalida)–@HoraCorta(vuelo.Frecuencia?.HoraLlegada) ·
+                    @vuelo.Aeronave?.Matricula · $ @(vuelo.Ruta?.TarifaReferencial.ToString("N2") ?? "0,00")
+                </option>
+            }
+        </select>
+        <span class="text-danger">@Html.ValidationMessage("vueloId")</span>
+        <div class="av-help">El importe del tramo se toma de la tarifa del vuelo; no se ingresa manualmente.</div>
+    </div>
+</div>
+
+<div class="av-section-title mt-4">Asiento</div>
+
+<input type="hidden" id="NumeroAsiento" name="NumeroAsiento" value="@(Model?.NumeroAsiento > 0 ? Model.NumeroAsiento.ToString() : "")" />
+<span class="text-danger d-block mb-2">@Html.ValidationMessage("NumeroAsiento")</span>
+
+<div class="seat-legend mb-2">
+    <span><i class="seat-dot available"></i> Disponible</span>
+    <span><i class="seat-dot selected"></i> Seleccionado</span>
+    <span><i class="seat-dot reserved"></i> Reservado</span>
+    <span><i class="seat-dot occupied"></i> Ocupado</span>
+</div>
+
+<div id="seat-map-message" class="seat-map-message">Selecciona un vuelo para ver sus asientos.</div>
+<div id="seat-map" class="seat-map" hidden></div>
+<div id="seat-selection-status" class="seat-selection-status" aria-live="polite" hidden></div>
