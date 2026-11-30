@@ -1,54 +1,128 @@
 @model IEnumerable<MoldeMVC_Core.Models.Asignacion>
+@using MoldeMVC_Core.Models
+
 @{
     ViewData["Title"] = "Asignaciones";
+    bool gestion = User.IsInRole("Superusuario") || User.IsInRole("Administrador") || User.IsInRole("Counter");
+    var reservas = ViewBag.ReservasRef as Dictionary<string, Reserva> ?? new Dictionary<string, Reserva>();
+    var pasajeros = ViewBag.PasajerosRef as Dictionary<string, Pasajero> ?? new Dictionary<string, Pasajero>();
+    var vuelos = ViewBag.VuelosRef as Dictionary<string, Vuelo> ?? new Dictionary<string, Vuelo>();
+    var aeronaves = ViewBag.AeronavesRef as Dictionary<string, Aeronave> ?? new Dictionary<string, Aeronave>();
 }
-<div class="container-fluid py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div><h1 class="h3 mb-1">Asignaciones</h1><p class="text-muted mb-0">Administración de registros de MongoDB · colección <code>asignaciones</code></p></div>
-        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Nuevo registro</a>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1>Asignaciones</h1>
+                <p>Asientos asignados a cada pasajero dentro de sus reservas.</p>
+            </div>
+            <a asp-action="Create" class="av-btn-primary text-decoration-none">＋ Asignar asiento</a>
+        </div>
     </div>
+
     @if (TempData["Mensaje"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show">@TempData["Mensaje"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <div class="alert alert-info av-validation">@TempData["Mensaje"]</div>
     }
-    <div class="card border-0 shadow-sm">
-        <div class="card-body">
-            <form asp-action="Index" method="get" class="row g-2 mb-3">
-                <div class="col-md-6"><input type="search" name="buscar" value="@ViewBag.Buscar" class="form-control" placeholder="Buscar en asignaciones..." /></div>
-                <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Buscar</button></div>
-                <div class="col-auto"><a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a></div>
-            </form>
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    <div class="av-card">
+        <div class="av-card-body">
+            <div class="av-toolbar">
+                <form asp-action="Index" method="get" class="av-search">
+                    <input name="buscar" value="@ViewBag.Buscar" class="form-control av-control"
+                           placeholder="Buscar por reserva, pasajero, documento, aeropuerto o estado..." />
+                    <button class="av-btn-primary" type="submit">Buscar</button>
+                    <a asp-action="Index" class="av-btn-light text-decoration-none">Limpiar</a>
+                </form>
+                <span class="av-help">@(Model?.Count() ?? 0) asignaciones</span>
+            </div>
+
             <div class="table-responsive">
-                <table class="table table-hover table-striped align-middle mb-0">
-                    <thead class="table-dark"><tr><th>ID SQL</th><th>Reserva</th><th>Pasajero</th><th>Vuelo</th><th>Asiento</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead>
+                <table class="table av-table">
+                    <thead>
+                        <tr>
+                            <th>Reserva</th>
+                            <th>Pasajero</th>
+                            <th>Vuelo</th>
+                            <th>Asiento</th>
+                            <th class="text-end">Importe</th>
+                            <th>Estado</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        @if (Model != null && Model.Any())
+                        @if (Model?.Any() == true)
                         {
-                            foreach (var item in Model)
+                            foreach (var asignacion in Model)
                             {
+                                reservas.TryGetValue(asignacion.ReservaId.ToString(), out var reserva);
+                                pasajeros.TryGetValue(asignacion.PasajeroId.ToString(), out var pasajero);
+                                vuelos.TryGetValue(asignacion.VueloId.ToString(), out var vuelo);
+                                Aeronave? aeronave = null;
+                                if (vuelo?.Aeronave != null)
+                                {
+                                    aeronaves.TryGetValue(vuelo.Aeronave.AeronaveId.ToString(), out aeronave);
+                                }
+                                var asiento = aeronave?.Asientos?.FirstOrDefault(a => a.NumeroAsiento == asignacion.NumeroAsiento);
                                 <tr>
-                                    <td>@(item.IdSql)</td>
-                                    <td>@(item.ReservaId.ToString())</td>
-                                    <td>@(item.PasajeroId.ToString())</td>
-                                    <td>@(item.VueloId.ToString())</td>
-                                    <td>@(item.NumeroAsiento)</td>
-                                    <td>@(item.Estado)</td>
-                                    <td class="text-end text-nowrap">
-                                        <a asp-action="Details" asp-route-id="@item.Id.ToString()" class="btn btn-sm btn-outline-info">Ver</a>
-                                        <a asp-action="Edit" asp-route-id="@item.Id.ToString()" class="btn btn-sm btn-outline-primary">Editar</a>
-                                        <a asp-action="Delete" asp-route-id="@item.Id.ToString()" class="btn btn-sm btn-outline-danger">Eliminar</a>
+                                    <td class="fw-semibold">@(reserva?.CodigoReserva ?? "—")</td>
+                                    <td>
+                                        <div class="fw-semibold">@(pasajero == null ? "Pasajero no encontrado" : pasajero.Nombres + " " + pasajero.Apellidos)</div>
+                                        <div class="av-help">@pasajero?.NumeroDocumento</div>
+                                    </td>
+                                    <td>
+                                        @if (vuelo != null)
+                                        {
+                                            <div class="fw-bold">@vuelo.Ruta?.Origen?.CodigoIATA → @vuelo.Ruta?.Destino?.CodigoIATA</div>
+                                            <div class="av-help">@vuelo.FechaOperacion.ToString("dd/MM/yyyy") · @vuelo.Frecuencia?.HoraSalida</div>
+                                        }
+                                        else
+                                        {
+                                            <span class="av-help">Vuelo no disponible</span>
+                                        }
+                                    </td>
+                                    <td><span class="av-pill">@(asiento?.Codigo ?? "Asiento " + asignacion.NumeroAsiento)</span></td>
+                                    <td class="text-end">$ @asignacion.ImporteTramo.ToString("N2")</td>
+                                    <td>
+                                        <span class="av-pill @(asignacion.Estado == "CONFIRMADA" ? "av-pill-ok" : asignacion.Estado == "CANCELADA" || asignacion.Estado == "LIBERADA" ? "av-pill-off" : "")">@asignacion.Estado</span>
+                                    </td>
+                                    <td>
+                                        <div class="av-actions">
+                                            <a asp-action="Details" asp-route-id="@asignacion.Id"
+                                               class="av-btn-light text-decoration-none">Ver</a>
+                                            @if (asignacion.Estado == "PENDIENTE")
+                                            {
+                                                if (gestion)
+                                                {
+                                                    <a asp-action="Edit" asp-route-id="@asignacion.Id"
+                                                       class="av-btn-light text-decoration-none">Editar</a>
+                                                }
+                                                <a asp-action="Delete" asp-route-id="@asignacion.Id"
+                                                   class="av-btn-light text-decoration-none">Cancelar</a>
+                                            }
+                                        </div>
                                     </td>
                                 </tr>
                             }
                         }
                         else
                         {
-                            <tr><td colspan="7" class="text-center text-muted py-4">No existen registros para mostrar.</td></tr>
+                            <tr>
+                                <td colspan="7" class="av-empty">No hay asignaciones que coincidan con la búsqueda.</td>
+                            </tr>
                         }
                     </tbody>
                 </table>
             </div>
-            <div class="small text-muted mt-3">Registros mostrados: @(Model?.Count() ?? 0)</div>
         </div>
     </div>
 </div>

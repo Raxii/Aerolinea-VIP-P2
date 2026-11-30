@@ -1,0 +1,66 @@
+@model MoldeMVC_Core.Models.Asignacion
+@using MoldeMVC_Core.Controllers
+
+@{
+    ViewData["Title"] = "Iniciar check-in";
+    var elegibles = ViewBag.Elegibles as HashSet<string> ?? new HashSet<string>();
+    var motivos = ViewBag.Motivos as Dictionary<string, string> ?? new Dictionary<string, string>();
+    bool elegible = elegibles.Contains(Model.Id.ToString());
+    motivos.TryGetValue(Model.Id.ToString(), out var motivo);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reservas-form.css" asp-append-version="true" />
+}
+
+<div class="av-page reserva-page">
+    <div class="av-heading">
+        <h1>Check-in del pasajero</h1>
+        <p>Verifica los datos del viaje y confirma el check-in.</p>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    <section class="av-card mb-4">
+        <div class="av-card-head">Datos del viaje</div>
+        <div class="av-card-body">
+            <partial name="_DatosViaje" model="Model" />
+        </div>
+    </section>
+
+    @if (elegible)
+    {
+        <div class="alert alert-info av-validation">
+            El pasajero cumple las condiciones: asiento confirmado, compra pagada y vuelo dentro del plazo. @motivo.
+        </div>
+
+        <form asp-action="Confirmar" asp-route-id="@Model.Id" method="post" id="form-checkin">
+            @Html.AntiForgeryToken()
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="declaracion" required />
+                <label class="form-check-label" for="declaracion">
+                    Confirmo que los datos del pasajero son correctos y que presentará su documento de identidad en el aeropuerto.
+                </label>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="av-btn-primary">Confirmar check-in</button>
+                <a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="alert alert-warning av-validation">
+            No es posible realizar el check-in: @motivo.
+            <div class="small mt-1">
+                Requisitos: asiento y reserva confirmados, compra pagada y vuelo programado, entre
+                @CheckInController.HorasApertura horas y @CheckInController.MinutosCierre minutos antes de la salida.
+            </div>
+        </div>
+        <a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a>
+    }
+</div>

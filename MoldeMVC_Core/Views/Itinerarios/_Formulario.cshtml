@@ -1,0 +1,107 @@
+@model MoldeMVC_Core.Models.Itinerario
+@using MoldeMVC_Core.Controllers
+@using MoldeMVC_Core.Models
+
+@{
+    // Formulario compartido por Create y Edit.
+    var vuelos = ViewBag.Vuelos as IEnumerable<Vuelo> ?? Enumerable.Empty<Vuelo>();
+    var estados = ViewBag.Estados as IEnumerable<Catalogo> ?? Enumerable.Empty<Catalogo>();
+    var seleccionados = ViewBag.VuelosSeleccionados as List<string> ?? new List<string>();
+    string estadoActual = Model?.Estado ?? string.Empty;
+
+    string TextoVuelo(Vuelo v) =>
+        $"{v.Ruta?.Origen?.CodigoIATA} → {v.Ruta?.Destino?.CodigoIATA} · " +
+        $"{v.FechaOperacion:dd/MM/yyyy} · " +
+        $"{ItinerariosController.HoraCorta(v.Frecuencia?.HoraSalida)}–{ItinerariosController.HoraCorta(v.Frecuencia?.HoraLlegada)} · " +
+        $"{(v.Aeronave == null ? "Sin aeronave" : v.Aeronave.Matricula)} · {v.Estado}";
+}
+
+<div class="row g-3">
+    <div class="col-md-8">
+        @* Sin asp-for: el nombre es opcional y asp-for agregaría la validación implícita de obligatorio. *@
+        <label for="Nombre" class="form-label av-label">Nombre del itinerario (opcional)</label>
+        <input id="Nombre" name="Nombre" value="@Model?.Nombre" class="form-control av-control" maxlength="150"
+               placeholder="Se genera automáticamente si lo dejas vacío" />
+        <span class="text-danger">@Html.ValidationMessage("Nombre")</span>
+        <div class="av-help">Ejemplo: Quito – Manta – Quito · 12/10/2026</div>
+    </div>
+
+    <div class="col-md-4">
+        <label for="Estado" class="form-label av-label">Estado</label>
+        <select id="Estado" name="Estado" class="form-select av-control" required>
+            <option value="">Selecciona</option>
+            @foreach (var estado in estados)
+            {
+                <option value="@estado.Codigo" selected="@(estadoActual == estado.Codigo)">@estado.Codigo · @estado.Descripcion</option>
+            }
+        </select>
+        <span class="text-danger">@Html.ValidationMessage("Estado")</span>
+    </div>
+</div>
+
+<div class="av-section-title mt-4">Tramos del itinerario</div>
+<p class="av-help mb-3">
+    Agrega los vuelos en el orden del recorrido. Cada tramo debe salir del aeropuerto donde terminó el anterior
+    y después de su hora de llegada.
+</p>
+
+<span class="text-danger d-block mb-2">@Html.ValidationMessage("vuelosTramos")</span>
+
+<div id="tramos-container" class="d-flex flex-column gap-2">
+    @for (int i = 0; i < seleccionados.Count; i++)
+    {
+        <div class="av-frequency-row tramo-row">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <span class="av-pill tramo-numero">Tramo @(i + 1)</span>
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label av-label">Vuelo</label>
+                    <select name="vuelosTramos" class="form-select av-control tramo-vuelo" required>
+                        <option value="">Selecciona un vuelo</option>
+                        @foreach (var vuelo in vuelos)
+                        {
+                            <option value="@vuelo.Id" selected="@(seleccionados[i] == vuelo.Id.ToString())">@TextoVuelo(vuelo)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-1 justify-content-md-end">
+                    <button type="button" class="av-btn-light tramo-subir" title="Subir tramo">↑</button>
+                    <button type="button" class="av-btn-light tramo-bajar" title="Bajar tramo">↓</button>
+                    <button type="button" class="av-btn-light tramo-quitar">Quitar</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div id="sin-tramos" class="av-empty mt-2 @(seleccionados.Count > 0 ? "d-none" : "")">
+    Todavía no has agregado tramos.
+</div>
+
+<button type="button" id="agregar-tramo" class="av-btn-light mt-3">＋ Agregar tramo</button>
+
+<template id="tramo-template">
+    <div class="av-frequency-row tramo-row">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <span class="av-pill tramo-numero">Tramo</span>
+            </div>
+            <div class="col-md-7">
+                <label class="form-label av-label">Vuelo</label>
+                <select name="vuelosTramos" class="form-select av-control tramo-vuelo" required>
+                    <option value="">Selecciona un vuelo</option>
+                    @foreach (var vuelo in vuelos)
+                    {
+                        <option value="@vuelo.Id">@TextoVuelo(vuelo)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1 justify-content-md-end">
+                <button type="button" class="av-btn-light tramo-subir" title="Subir tramo">↑</button>
+                <button type="button" class="av-btn-light tramo-bajar" title="Bajar tramo">↓</button>
+                <button type="button" class="av-btn-light tramo-quitar">Quitar</button>
+            </div>
+        </div>
+    </div>
+</template>

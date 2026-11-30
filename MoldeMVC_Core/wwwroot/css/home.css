@@ -1,0 +1,223 @@
+/* Página de inicio y resultados de búsqueda - paleta definitiva de Aerolínea VIP */
+
+.home-hero {
+    display: flex;
+    align-items: center;
+    min-height: 260px;
+    margin-bottom: 1.5rem;
+    padding: 2.5rem 2rem;
+    border-radius: 22px;
+    border: 1px solid var(--av-border, #D9E0E6);
+    background:
+        linear-gradient(120deg, rgba(231, 235, 239, .96) 0%, rgba(246, 248, 250, .88) 55%, rgba(255, 255, 255, .55) 100%),
+        url("../img/aeropuertos/UIO.jpg") center / cover no-repeat;
+    color: var(--av-text, #34414C);
+}
+
+.home-hero-texto {
+    max-width: 620px;
+}
+
+.home-hero h1 {
+    font-size: clamp(1.8rem, 3.4vw, 2.7rem);
+    font-weight: 800;
+    margin: .5rem 0 .75rem;
+}
+
+.home-hero p {
+    color: #4C5A66;
+    font-size: 1.05rem;
+    margin-bottom: 1.25rem;
+}
+
+.home-etiqueta {
+    display: inline-block;
+    padding: .3rem .75rem;
+    border-radius: 999px;
+    background: var(--av-white, #FFFFFF);
+    border: 1px solid var(--av-border, #D9E0E6);
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.home-boton-buscar {
+    min-height: 44px;
+}
+
+.home-seccion-titulo {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--av-text, #34414C);
+    margin-bottom: 1rem;
+}
+
+/* Accesos rápidos según el rol */
+.home-acceso {
+    display: flex;
+    gap: .85rem;
+    align-items: flex-start;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--av-border, #D9E0E6);
+    border-radius: 14px;
+    background: var(--av-white, #FFFFFF);
+    color: var(--av-text, #34414C);
+    transition: background .15s ease, transform .15s ease;
+}
+
+.home-acceso:hover {
+    background: var(--av-row, #F6F8FA);
+    transform: translateY(-2px);
+}
+
+.home-acceso-icono {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--av-head, #E7EBEF);
+}
+
+.home-acceso-titulo {
+    font-weight: 750;
+}
+
+/* Tarjetas de destinos con la imagen del aeropuerto (Parcial 1) */
+.home-destino {
+    overflow: hidden;
+    border: 1px solid var(--av-border, #D9E0E6);
+    border-radius: 16px;
+    background: var(--av-white, #FFFFFF);
+    box-shadow: var(--av-shadow, 0 10px 28px rgba(52, 65, 76, .08));
+}
+
+.home-destino-imagen {
+    position: relative;
+    height: 170px;
+    background: var(--av-head, #E7EBEF);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.home-destino-imagen img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.home-destino-codigo {
+    font-size: 2rem;
+    font-weight: 850;
+    letter-spacing: .08em;
+    color: #9AA6B0;
+}
+
+.home-destino-cuerpo {
+    padding: 1rem 1.15rem 1.2rem;
+}
+
+.home-destino-cuerpo h3 {
+    margin: 0 0 .15rem;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--av-text, #34414C);
+}
+
+.home-destino-precio {
+    color: var(--av-text, #34414C);
+}
+
+/* Resultados de búsqueda (pantalla 6) */
+.home-resultado {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.2fr) 2fr auto;
+    gap: 1.25rem;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--av-border, #D9E0E6);
+    border-radius: 16px;
+    background: var(--av-white, #FFFFFF);
+    box-shadow: var(--av-shadow, 0 10px 28px rgba(52, 65, 76, .08));
+    color: var(--av-text, #34414C);
+}
+
+.home-resultado-horario {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: .75rem;
+    align-items: center;
+}
+
+.home-hora {
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.home-resultado-linea {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: .75rem;
+    color: #71808D;
+}
+
+.home-linea {
+    width: 100%;
+    height: 2px;
+    margin: .25rem 0;
+    background: var(--av-head, #E7EBEF);
+}
+
+.home-resultado-info {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    padding: .75rem 1rem;
+    border-radius: 12px;
+    background: var(--av-row, #F6F8FA);
+}
+
+.home-resultado-accion {
+    text-align: end;
+}
+
+@media (max-width: 991px) {
+    .home-resultado {
+        grid-template-columns: 1fr;
+    }
+
+    .home-resultado-info {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .home-resultado-accion {
+        text-align: start;
+    }
+}
+
+/* Mensajes del buscador */
+.home-buscador-mensaje {
+    margin-top: .75rem;
+    color: var(--av-text, #34414C);
+    font-size: .92rem;
+}
+
+.home-buscador-mensaje:empty {
+    display: none;
+}
+
+.home-buscador-mensaje[data-tipo="aviso"] {
+    color: #7A5A1E;
+}
+
+.home-buscador-mensaje[data-tipo="error"] {
+    color: #8E3F42;
+    font-weight: 600;
+}

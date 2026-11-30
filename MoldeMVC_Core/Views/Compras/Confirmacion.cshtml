@@ -1,0 +1,69 @@
+@model MoldeMVC_Core.Models.Compra
+@using MoldeMVC_Core.Controllers
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Confirmación de compra";
+    var reserva = ViewBag.Reserva as Reserva;
+    var asignaciones = ViewBag.Asignaciones as IEnumerable<Asignacion> ?? Enumerable.Empty<Asignacion>();
+    var pagoAprobado = (Model.Pagos ?? new List<PagoCompra>())
+        .Where(p => p.Estado == "APROBADO")
+        .OrderByDescending(p => p.FechaPago)
+        .FirstOrDefault();
+    bool pagada = Model.Estado == "PAGADA";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/compras.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation">@TempData["Mensaje"]</div>
+    }
+
+    <section class="av-card mb-4">
+        <div class="av-card-body text-center py-5">
+            @if (pagada)
+            {
+                <div class="compra-resultado compra-resultado-ok">✓</div>
+                <h1 class="h3 mt-3">¡Compra confirmada!</h1>
+                <p class="text-muted mb-0">
+                    La reserva <strong>@reserva?.CodigoReserva</strong> está <strong>CONFIRMADA</strong> y sus asientos quedaron asignados.
+                </p>
+            }
+            else
+            {
+                <div class="compra-resultado compra-resultado-pendiente">!</div>
+                <h1 class="h3 mt-3">La compra todavía no está pagada</h1>
+                <p class="text-muted mb-0">Estado actual: <strong>@Model.Estado</strong>. La reserva no se considera pagada hasta registrar un pago aprobado.</p>
+            }
+        </div>
+    </section>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-3"><div class="av-stat"><span class="av-detail-label">Reserva</span><strong>@reserva?.CodigoReserva</strong></div></div>
+        <div class="col-md-3"><div class="av-stat"><span class="av-detail-label">Importe</span><strong>$ @Model.Importe.ToString("N2") @Model.Moneda</strong></div></div>
+        <div class="col-md-3"><div class="av-stat"><span class="av-detail-label">Pago</span><strong>@(pagoAprobado == null ? "Sin pago aprobado" : $"{pagoAprobado.MarcaTarjeta} •••• {pagoAprobado.UltimosCuatroDigitos}")</strong></div></div>
+        <div class="col-md-3"><div class="av-stat"><span class="av-detail-label">Operación</span><strong>@(pagoAprobado?.CodigoOperacion ?? "—")</strong></div></div>
+    </div>
+
+    <section class="av-card mb-4">
+        <div class="av-card-head">Asientos confirmados</div>
+        <div class="av-card-body">
+            <partial name="_ItemsReserva" model="asignaciones" />
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap gap-2">
+        @foreach (var comprobante in (Model.Comprobantes ?? new List<ComprobanteCompra>()).Where(c => c.Estado == "EMITIDO"))
+        {
+            <a asp-action="Comprobante" asp-route-id="@Model.Id" asp-route-tipo="@comprobante.Tipo"
+               class="av-btn-primary text-decoration-none">Ver @ComprasController.NombreTipoComprobante(comprobante.Tipo).ToLower() (@comprobante.Numero)</a>
+        }
+        <a asp-controller="Reservas" asp-action="Details" asp-route-id="@reserva?.Id" class="av-btn-light text-decoration-none">Ver reserva</a>
+        <a asp-controller="Home" asp-action="Index" class="av-btn-light text-decoration-none">Volver al inicio</a>
+    </div>
+</div>

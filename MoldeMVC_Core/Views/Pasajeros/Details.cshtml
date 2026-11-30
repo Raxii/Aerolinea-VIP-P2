@@ -1,4 +1,144 @@
 @model MoldeMVC_Core.Models.Pasajero
-@{ ViewData["Title"] = "Detalle de Pasajeros"; }
-<div class="container py-4"><div class="d-flex justify-content-between align-items-center mb-3"><div><h1 class="h3 mb-1">Detalle de Pasajeros</h1><p class="text-muted mb-0">Información del documento seleccionado.</p></div><span class="badge bg-secondary">MongoDB</span></div>
-<div class="card border-0 shadow-sm"><div class="card-body"><dl class="row"><div class="col-md-6"><dt class="text-muted small">ID SQL</dt><dd class="fw-semibold">@(Model.IdSql)</dd></div><div class="col-md-6"><dt class="text-muted small">Tipo de documento</dt><dd class="fw-semibold">@(Model.TipoDocumento.Codigo + " - " + Model.TipoDocumento.Descripcion)</dd></div><div class="col-md-6"><dt class="text-muted small">Número de documento</dt><dd class="fw-semibold">@(Model.NumeroDocumento)</dd></div><div class="col-md-6"><dt class="text-muted small">Nombres</dt><dd class="fw-semibold">@(Model.Nombres)</dd></div><div class="col-md-6"><dt class="text-muted small">Apellidos</dt><dd class="fw-semibold">@(Model.Apellidos)</dd></div><div class="col-md-6"><dt class="text-muted small">Fecha nacimiento</dt><dd class="fw-semibold">@(Model.FechaNacimiento?.ToString("dd/MM/yyyy") ?? "-")</dd></div><div class="col-md-6"><dt class="text-muted small">Correo</dt><dd class="fw-semibold">@(Model.Correo ?? "-")</dd></div><div class="col-md-6"><dt class="text-muted small">Teléfono</dt><dd class="fw-semibold">@(Model.Telefono ?? "-")</dd></div><div class="col-md-6"><dt class="text-muted small">Fecha registro</dt><dd class="fw-semibold">@(Model.FechaRegistro.ToString("dd/MM/yyyy HH:mm"))</dd></div></dl><div class="d-flex gap-2 mt-4"><a asp-action="Edit" asp-route-id="@Model.Id.ToString()" class="btn btn-primary">Editar</a><a asp-action="Index" class="btn btn-outline-secondary">Volver al listado</a></div></div></div></div>
+@using MoldeMVC_Core.Models
+
+@{
+    ViewData["Title"] = "Detalle del pasajero";
+    bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
+    var asignaciones = ViewBag.Asignaciones as IEnumerable<Asignacion> ?? Enumerable.Empty<Asignacion>();
+    var vuelos = ViewBag.Vuelos as Dictionary<string, Vuelo> ?? new Dictionary<string, Vuelo>();
+    var reservas = ViewBag.Reservas as Dictionary<string, Reserva> ?? new Dictionary<string, Reserva>();
+    var aeronaves = ViewBag.Aeronaves as Dictionary<string, Aeronave> ?? new Dictionary<string, Aeronave>();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <div class="av-heading">
+        <h1>@Model.ObtenerNombreCompleto()</h1>
+        <p>Datos personales e historial de viajes del pasajero.</p>
+    </div>
+
+    @if (TempData["Mensaje"] != null)
+    {
+        <div class="alert alert-success av-validation">@TempData["Mensaje"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning av-validation">@TempData["Error"]</div>
+    }
+
+    <section class="av-card mb-4">
+        <div class="av-card-head">Información del pasajero</div>
+        <div class="av-card-body">
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="av-detail-label">Documento</div>
+                    <div class="av-detail-value">@Model.NumeroDocumento</div>
+                    <div class="av-help">@(Model.TipoDocumento?.Descripcion ?? "—")</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="av-detail-label">Fecha de nacimiento</div>
+                    <div class="av-detail-value">@(Model.FechaNacimiento?.ToString("dd/MM/yyyy") ?? "No registrada")</div>
+                </div>
+                <div class="col-md-4">
+                    <div class="av-detail-label">Registrado el</div>
+                    <div class="av-detail-value">@Model.FechaRegistro.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Correo electrónico</div>
+                    <div class="av-detail-value">@(Model.Correo ?? "No registrado")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="av-detail-label">Teléfono</div>
+                    <div class="av-detail-value">@(Model.Telefono ?? "No registrado")</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="av-card mb-4">
+        <div class="av-card-head">Historial de viajes</div>
+        <div class="av-card-body">
+            <div class="table-responsive">
+                <table class="table av-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Reserva</th>
+                            <th>Trayecto</th>
+                            <th>Fecha y horario</th>
+                            <th>Asiento</th>
+                            <th>Estado</th>
+                            <th>Check-in</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var asignacion in asignaciones)
+                        {
+                            vuelos.TryGetValue(asignacion.VueloId.ToString(), out var vuelo);
+                            reservas.TryGetValue(asignacion.ReservaId.ToString(), out var reserva);
+                            Aeronave? aeronave = null;
+                            if (vuelo?.Aeronave != null)
+                            {
+                                aeronaves.TryGetValue(vuelo.Aeronave.AeronaveId.ToString(), out aeronave);
+                            }
+                            var asiento = aeronave?.Asientos?.FirstOrDefault(a => a.NumeroAsiento == asignacion.NumeroAsiento);
+                            <tr>
+                                <td>
+                                    @if (reserva != null)
+                                    {
+                                        <a asp-controller="Reservas" asp-action="Details" asp-route-id="@reserva.Id"
+                                           class="fw-semibold text-decoration-none">@(reserva.CodigoReserva ?? "Sin código")</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="av-help">No disponible</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (vuelo != null)
+                                    {
+                                        <div class="fw-bold">@vuelo.Ruta?.Origen?.CodigoIATA → @vuelo.Ruta?.Destino?.CodigoIATA</div>
+                                        <div class="av-help">@vuelo.Ruta?.Origen?.Localidad · @vuelo.Ruta?.Destino?.Localidad</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="av-help">Vuelo no disponible</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (vuelo != null)
+                                    {
+                                        <div>@vuelo.FechaOperacion.ToString("dd/MM/yyyy")</div>
+                                        <div class="av-help">@vuelo.Frecuencia?.HoraSalida – @vuelo.Frecuencia?.HoraLlegada</div>
+                                    }
+                                </td>
+                                <td><span class="av-pill">@(asiento?.Codigo ?? "Asiento " + asignacion.NumeroAsiento)</span></td>
+                                <td>
+                                    <span class="av-pill @(asignacion.Estado == "CONFIRMADA" ? "av-pill-ok" : asignacion.Estado == "CANCELADA" || asignacion.Estado == "LIBERADA" ? "av-pill-off" : "")">
+                                        @asignacion.Estado
+                                    </span>
+                                </td>
+                                <td>@(asignacion.CheckIn == null ? "Pendiente" : asignacion.CheckIn.Estado)</td>
+                            </tr>
+                        }
+                        @if (!asignaciones.Any())
+                        {
+                            <tr><td colspan="6" class="av-empty">Este pasajero todavía no tiene viajes registrados.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="av-btn-primary text-decoration-none">Editar datos</a>
+        @if (admin && !asignaciones.Any())
+        {
+            <a asp-action="Delete" asp-route-id="@Model.Id" class="av-btn-light text-decoration-none">Eliminar</a>
+        }
+        <a asp-action="Index" class="av-btn-light text-decoration-none">Volver</a>
+    </div>
+</div>

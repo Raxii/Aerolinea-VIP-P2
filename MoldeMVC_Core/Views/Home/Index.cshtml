@@ -1,37 +1,212 @@
+@using MoldeMVC_Core.Models
+
 @{
     ViewData["Title"] = "Inicio";
+    var aeropuertos = ViewBag.Aeropuertos as IEnumerable<Aeropuerto> ?? Enumerable.Empty<Aeropuerto>();
+    var todosLosAeropuertos = ViewBag.TodosLosAeropuertos as IEnumerable<Aeropuerto> ?? Enumerable.Empty<Aeropuerto>();
+    var tarifas = ViewBag.TarifaDesde as Dictionary<string, double> ?? new Dictionary<string, double>();
+    int vuelosDisponibles = ViewBag.VuelosDisponibles is int total ? total : 0;
+    string rutas = ViewBag.Rutas as string ?? string.Empty;
+    string vuelosJson = ViewBag.VuelosJson as string ?? "[]";
+
+    bool autenticado = User.Identity?.IsAuthenticated == true;
+    bool admin = User.IsInRole("Superusuario") || User.IsInRole("Administrador");
+    bool counter = !admin && User.IsInRole("Counter");
+
+    // Accesos según el rol: (título, descripción, controlador, acción, ícono).
+    var accesos = new List<(string Titulo, string Descripcion, string Controlador, string Accion, string Icono)>();
+
+    if (admin)
+    {
+        accesos.Add(("Panel", "Accesos según los permisos de tu rol.", "Dashboard", "Index", "📊"));
+        accesos.Add(("Vuelos", "Programación y aeronaves asignadas.", "Vuelos", "Index", "🛫"));
+        accesos.Add(("Reservas", "Reservas de todos los clientes.", "Reservas", "Index", "📋"));
+        accesos.Add(("Compras", "Pagos simulados y comprobantes.", "Compras", "Index", "💳"));
+    }
+    else if (counter)
+    {
+        accesos.Add(("Nueva reserva", "Atiende a un pasajero en mostrador.", "Reservas", "Create", "＋"));
+        accesos.Add(("Reservas", "Consulta y asiste reservas.", "Reservas", "Index", "📋"));
+        accesos.Add(("Pasajeros", "Registra y actualiza pasajeros.", "Pasajeros", "Index", "🧑"));
+        accesos.Add(("Check-in", "Gestiona el check-in de los pasajeros.", "CheckIn", "Index", "✅"));
+    }
+    else if (autenticado)
+    {
+        accesos.Add(("Mis reservas", "Consulta, paga o cancela tus reservas.", "Reservas", "Index", "📋"));
+        accesos.Add(("Mis compras", "Pagos y comprobantes de tus viajes.", "Compras", "Index", "💳"));
+        accesos.Add(("Check-in", "Realiza tu check-in en línea.", "CheckIn", "Index", "✅"));
+        accesos.Add(("Mi panel", "Módulos habilitados para tu cuenta.", "Dashboard", "Index", "📊"));
+    }
 }
 
-<div class="py-4">
-    <div class="p-4 p-md-5 mb-4 bg-dark text-white rounded-3">
-        <h1 class="display-6 fw-bold">Aerolínea VIP</h1>
-        <p class="lead mb-0">
-            Sistema de gestión de vuelos, rutas, aeronaves, pasajeros y reservas.
-        </p>
+@section Styles {
+    <link rel="stylesheet" href="~/css/aerolinea-crud.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+}
+
+<div class="av-page">
+    <section class="home-hero">
+        <div class="home-hero-texto">
+            <span class="home-etiqueta">Aerolínea VIP · Ecuador</span>
+            <h1>Descubre el mundo con nosotros</h1>
+            <p>
+                Vuelos privados en Embraer Phenom 300E con solo siete asientos por vuelo:
+                atención personalizada, horarios fijos y destinos increíbles.
+            </p>
+            @if (!autenticado)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-area="Identity" asp-page="/Account/Login" class="av-btn-primary text-decoration-none">Iniciar sesión</a>
+                    <a asp-area="Identity" asp-page="/Account/Register" class="av-btn-light text-decoration-none">Crear cuenta</a>
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- BUSCADOR (pantalla 5): envía el vuelo y los pasajeros a Reservas/Create -->
+    <section id="buscar" class="av-card home-buscador-card">
+        <div class="av-card-head">Buscar y reservar vuelos</div>
+        <div class="av-card-body">
+            <form id="form-buscar-vuelos" asp-controller="Reservas" asp-action="Create" method="get"
+                  data-rutas="@rutas" data-vuelos="@vuelosJson">
+                <div class="row g-3 align-items-end">
+                    @* Origen, destino y fecha solo filtran los horarios: no se envían. *@
+                    <div class="col-md-6 col-lg-3">
+                        <label for="origen" class="form-label av-label">Origen</label>
+                        <select id="origen" class="form-select av-control" required>
+                            <option value="">¿Desde dónde viajas?</option>
+                            @foreach (var aeropuerto in aeropuertos)
+                            {
+                                <option value="@aeropuerto.CodigoIATA">@aeropuerto.Localidad (@aeropuerto.CodigoIATA)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="destino" class="form-label av-label">Destino</label>
+                        <select id="destino" class="form-select av-control" required>
+                            <option value="">¿A dónde vas?</option>
+                            @foreach (var aeropuerto in aeropuertos)
+                            {
+                                <option value="@aeropuerto.CodigoIATA">@aeropuerto.Localidad (@aeropuerto.CodigoIATA)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="fecha" class="form-label av-label">Fecha</label>
+                        <input id="fecha" type="date" class="form-control av-control" required
+                               min="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <label for="cantidadPasajeros" class="form-label av-label">Pasajeros</label>
+                        <input id="cantidadPasajeros" name="cantidadPasajeros" type="number"
+                               class="form-control av-control" min="1" max="7" value="1" required />
+                    </div>
+
+                    <div class="col-lg-9">
+                        <label for="vueloId" class="form-label av-label">Horario disponible</label>
+                        <select id="vueloId" name="vueloId" class="form-select av-control" required disabled>
+                            <option value="">Selecciona origen, destino y fecha</option>
+                        </select>
+                    </div>
+
+                    <div class="col-lg-3 d-grid">
+                        <button id="boton-reservar" type="submit" class="av-btn-primary home-boton-buscar" disabled>
+                            Continuar con la reserva
+                        </button>
+                    </div>
+                </div>
+
+                <div id="buscador-mensaje" class="home-buscador-mensaje" role="status"></div>
+                <div id="proximas-fechas" class="d-flex flex-wrap gap-2 mt-2"></div>
+
+                @if (!autenticado)
+                {
+                    <div class="av-help mt-2">Al continuar se te pedirá iniciar sesión para completar la reserva.</div>
+                }
+            </form>
+        </div>
+    </section>
+
+    <div class="mt-3">
+        @if (vuelosDisponibles > 0)
+        {
+            <div class="alert alert-info av-validation mb-0">
+                Hay <strong>@vuelosDisponibles</strong> vuelos programados disponibles para reservar.
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning av-validation mb-0">
+                Por el momento no hay vuelos programados. Vuelve pronto.
+            </div>
+        }
     </div>
 
-    @if (User.Identity?.IsAuthenticated == true)
+    @if (accesos.Any())
     {
-        <h2 class="h4 mb-3">Módulos del sistema</h2>
-        <div class="row g-3">
-            <div class="col-md-4"><a asp-controller="Vuelos" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Vuelos</h3><p class="text-muted mb-0">Consulta de vuelos registrados.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Rutas" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Rutas</h3><p class="text-muted mb-0">Origen, destino y frecuencias.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Aeropuertos" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Aeropuertos</h3><p class="text-muted mb-0">Catálogo de aeropuertos.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Aeronaves" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Aeronaves</h3><p class="text-muted mb-0">Flota y asientos.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Pasajeros" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Pasajeros</h3><p class="text-muted mb-0">Información de pasajeros.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Itinerarios" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Itinerarios</h3><p class="text-muted mb-0">Tramos y vuelos relacionados.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Reservas" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Reservas</h3><p class="text-muted mb-0">Reservas registradas.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Asignaciones" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Asignaciones</h3><p class="text-muted mb-0">Asignación de asientos.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Compras" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Compras</h3><p class="text-muted mb-0">Compras y pagos.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="Catalogos" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Catálogos</h3><p class="text-muted mb-0">Tipos y estados del sistema.</p></div></div></a></div>
-            <div class="col-md-4"><a asp-controller="DatosEmisor" asp-action="Index" class="text-decoration-none"><div class="card h-100 shadow-sm"><div class="card-body"><h3 class="h5">Datos del emisor</h3><p class="text-muted mb-0">Datos institucionales.</p></div></div></a></div>
-        </div>
-    }
-    else
-    {
-        <div class="alert alert-info">
-            Para acceder a los módulos del sistema, inicia sesión con tu cuenta.
-            <a asp-area="Identity" asp-page="/Account/Login" class="alert-link">Iniciar sesión</a>
-        </div>
+        <section class="mt-5">
+            <h2 class="home-seccion-titulo">Accesos rápidos</h2>
+            <div class="row g-3">
+                @foreach (var acceso in accesos)
+                {
+                    <div class="col-sm-6 col-lg-3">
+                        <a asp-controller="@acceso.Controlador" asp-action="@acceso.Accion" class="text-decoration-none">
+                            <div class="home-acceso h-100">
+                                <span class="home-acceso-icono" aria-hidden="true">@acceso.Icono</span>
+                                <div>
+                                    <div class="home-acceso-titulo">@acceso.Titulo</div>
+                                    <div class="av-help">@acceso.Descripcion</div>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </section>
     }
 
+    <!-- AEROPUERTOS: todos los aeropuertos con su imagen (Parcial 1) -->
+    <section class="mt-5">
+        <h2 class="home-seccion-titulo">Nuestros aeropuertos</h2>
+        <div class="row g-4">
+            @foreach (var aeropuerto in todosLosAeropuertos)
+            {
+                tarifas.TryGetValue(aeropuerto.CodigoIATA, out var tarifa);
+                <div class="col-sm-6 col-lg-3">
+                    <article class="home-destino h-100">
+                        <div class="home-destino-imagen">
+                            <span class="home-destino-codigo">@aeropuerto.CodigoIATA</span>
+                            <img src="@Url.Content($"~/img/aeropuertos/{aeropuerto.CodigoIATA}.jpg")"
+                                 alt="Aeropuerto @aeropuerto.Nombre"
+                                 loading="lazy"
+                                 onerror="this.style.display='none'" />
+                        </div>
+                        <div class="home-destino-cuerpo">
+                            <h3>@aeropuerto.Localidad</h3>
+                            <p class="av-help mb-2">@aeropuerto.Nombre (@aeropuerto.CodigoIATA)</p>
+                            @if (!aeropuerto.Activo)
+                            {
+                                <span class="av-pill av-pill-off">No operativo</span>
+                            }
+                            else if (tarifa > 0)
+                            {
+                                <div class="home-destino-precio">Vuelos desde <strong>$ @tarifa.ToString("N2")</strong></div>
+                            }
+                        </div>
+                    </article>
+                </div>
+            }
+            @if (!todosLosAeropuertos.Any())
+            {
+                <p class="av-help">Aún no hay aeropuertos registrados.</p>
+            }
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/home-busqueda.js" asp-append-version="true"></script>
+}
