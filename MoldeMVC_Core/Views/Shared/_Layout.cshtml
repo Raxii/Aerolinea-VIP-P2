@@ -85,6 +85,19 @@
                             </li>
                         }
 
+                        @if (autenticado && !esPersonalAdmin)
+                        {
+                            <!-- PANEL DE ACCESOS SEGÚN PERMISOS DEL ROL (pantalla 17) -->
+                            <li class="nav-item">
+                                <a class="nav-link @Activo("Dashboard")"
+                                   asp-area=""
+                                   asp-controller="Dashboard"
+                                   asp-action="Index">
+                                    Panel
+                                </a>
+                            </li>
+                        }
+
                         @if (esPasajero)
                         {
                             <!-- ÁREA DEL CLIENTE -->
@@ -190,7 +203,7 @@
 
                             <!-- ADMINISTRACIÓN (pantallas 20 y 21, MOD-11) -->
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @Activo("Reportes", "Catalogos", "DatosEmisor", "Roles")"
+                                <a class="nav-link dropdown-toggle @Activo("Reportes", "Catalogos", "DatosEmisor", "Roles", "Permisos")"
                                    href="#"
                                    role="button"
                                    data-bs-toggle="dropdown"
@@ -206,6 +219,10 @@
                                     <li><h6 class="dropdown-header">Usuarios y roles</h6></li>
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Roles" asp-action="Index">Gestión de roles</a></li>
                                     <li><a class="dropdown-item" asp-area="" asp-controller="Roles" asp-action="Usuarios">Gestión de usuarios</a></li>
+                                    @if (esSuperusuario)
+                                    {
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="Permisos" asp-action="Listar">Gestión de permisos</a></li>
+                                    }
                                 </ul>
                             </li>
                         }
