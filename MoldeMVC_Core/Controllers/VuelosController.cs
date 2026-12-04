@@ -1,3 +1,4 @@
+using MoldeMVC_Core.Utilitarios.ReglasNegocio;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -59,18 +60,7 @@ namespace MoldeMVC_Core.Controllers
             out ObjectId rutaId,
             out int frecuenciaId)
         {
-            rutaId = ObjectId.Empty;
-            frecuenciaId = 0;
-
-            if (string.IsNullOrWhiteSpace(valor))
-                return false;
-
-            var partes = valor.Split('|');
-
-            return partes.Length == 2
-                && ObjectId.TryParse(partes[0], out rutaId)
-                && int.TryParse(partes[1], out frecuenciaId)
-                && frecuenciaId > 0;
+            return ReglasVuelos.IntentarSepararRutaFrecuencia(valor, out rutaId, out frecuenciaId);
         }
 
         // Copia los datos vigentes de Ruta y Frecuencia a los subdocumentos
@@ -225,45 +215,7 @@ namespace MoldeMVC_Core.Controllers
 
         private void ValidarVuelo(Vuelo modelo)
         {
-            if (modelo.FechaOperacion == DateTime.MinValue)
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.FechaOperacion),
-                    "Ingrese una fecha de operación válida.");
-            }
-
-            if (string.IsNullOrWhiteSpace(modelo.Estado))
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.Estado),
-                    "Seleccione un estado para el vuelo.");
-            }
-
-            var estadosPermitidos = ViewBag.Estados as IEnumerable<string>
-                ?? new[] { EstadoProgramado };
-
-            if (!estadosPermitidos.Contains(
-                modelo.Estado ?? string.Empty,
-                StringComparer.OrdinalIgnoreCase))
-            {
-                ModelState.AddModelError(
-                    nameof(modelo.Estado),
-                    "El estado seleccionado no es válido.");
-            }
-
-            if (modelo.Ruta == null || modelo.Ruta.RutaId == ObjectId.Empty)
-            {
-                ModelState.AddModelError(
-                    "rutaFrecuencia",
-                    "Seleccione una ruta.");
-            }
-
-            if (modelo.Frecuencia == null || modelo.Frecuencia.IdSql <= 0)
-            {
-                ModelState.AddModelError(
-                    "rutaFrecuencia",
-                    "Seleccione una frecuencia.");
-            }
+            ReglasVuelos.ValidarVuelo(modelo, ViewBag.Estados as IEnumerable<string> ?? new[] { EstadoProgramado }, ModelState);
         }
 
         // IdSql se conserva porque pertenece al esquema actual del documento,
@@ -323,25 +275,7 @@ namespace MoldeMVC_Core.Controllers
             out DateTime inicio,
             out DateTime fin)
         {
-            inicio = DateTime.MinValue;
-            fin = DateTime.MinValue;
-
-            if (!TimeSpan.TryParse(
-                    horaSalida, CultureInfo.InvariantCulture, out var salida)
-                || !TimeSpan.TryParse(
-                    horaLlegada, CultureInfo.InvariantCulture, out var llegada))
-            {
-                return false;
-            }
-
-            inicio = fecha.Date.Add(salida);
-            fin = fecha.Date.Add(llegada);
-
-            // Permite horarios cuya llegada ocurre después de medianoche.
-            if (fin <= inicio)
-                fin = fin.AddDays(1);
-
-            return true;
+            return ReglasVuelos.ObtenerIntervalo(fecha, horaSalida, horaLlegada, out inicio, out fin);
         }
 
         private async Task<bool> AeronaveTieneCruceHorarioAsync(

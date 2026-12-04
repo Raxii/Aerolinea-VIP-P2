@@ -1,3 +1,4 @@
+using MoldeMVC_Core.Utilitarios.ReglasNegocio;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -98,34 +99,15 @@ namespace MoldeMVC_Core.Controllers
         // Pagos y comprobantes están embebidos: sus IdSql y números
         // se calculan sobre todas las compras.
         private static int SiguienteIdPago(IEnumerable<Compra> compras) =>
-            compras.SelectMany(c => c.Pagos ?? new List<PagoCompra>())
-                .Select(p => p.IdSql)
-                .DefaultIfEmpty(0)
-                .Max() + 1;
+            ReglasCompras.SiguienteIdPago(compras);
 
         private static int SiguienteIdComprobante(IEnumerable<Compra> compras) =>
-            compras.SelectMany(c => c.Comprobantes ?? new List<ComprobanteCompra>())
-                .Select(c => c.IdSql)
-                .DefaultIfEmpty(0)
-                .Max() + 1;
+            ReglasCompras.SiguienteIdComprobante(compras);
 
         // Numeración consecutiva con el formato de los datos iniciales: CNF-000010, ACAD-000010.
         private static int SiguienteNumero(IEnumerable<Compra> compras, string prefijo)
         {
-            int maximo = 0;
-
-            foreach (var comprobante in compras.SelectMany(c => c.Comprobantes ?? new List<ComprobanteCompra>()))
-            {
-                if (comprobante.Numero != null
-                    && comprobante.Numero.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase)
-                    && int.TryParse(comprobante.Numero[prefijo.Length..], out var numero)
-                    && numero > maximo)
-                {
-                    maximo = numero;
-                }
-            }
-
-            return maximo + 1;
+            return ReglasCompras.SiguienteNumero(compras, prefijo);
         }
 
         // Mismo criterio que Reservas: una reserva pendiente vencida pasa a EXPIRADA,
