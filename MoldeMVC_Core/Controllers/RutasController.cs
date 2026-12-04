@@ -1,3 +1,4 @@
+using MoldeMVC_Core.Utilitarios.ReglasNegocio;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -94,75 +95,7 @@ namespace MoldeMVC_Core.Controllers
             List<FrecuenciaRuta> frecuencias,
             bool rutaActiva)
         {
-            if (frecuencias == null || frecuencias.Count == 0)
-            {
-                ModelState.AddModelError(
-                    "Frecuencias",
-                    "Agregue al menos un horario de operación.");
-
-                return;
-            }
-
-            for (int i = 0; i < frecuencias.Count; i++)
-            {
-                var frecuencia = frecuencias[i];
-
-                if (frecuencia.DiaSemana < 1 || frecuencia.DiaSemana > 7)
-                {
-                    ModelState.AddModelError(
-                        "Frecuencias",
-                        $"El horario {i + 1} tiene un día de operación inválido.");
-                }
-
-                bool salidaValida = TimeOnly.TryParseExact(
-                    frecuencia.HoraSalida,
-                    "HH:mm",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out _);
-
-                bool llegadaValida = TimeOnly.TryParseExact(
-                    frecuencia.HoraLlegada,
-                    "HH:mm",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out _);
-
-                if (!salidaValida || !llegadaValida)
-                {
-                    ModelState.AddModelError(
-                        "Frecuencias",
-                        $"Complete correctamente las horas del horario {i + 1}.");
-                }
-                else if (frecuencia.HoraSalida == frecuencia.HoraLlegada)
-                {
-                    ModelState.AddModelError(
-                        "Frecuencias",
-                        $"La salida y llegada del horario {i + 1} no pueden ser iguales.");
-                }
-            }
-
-            var duplicadas = frecuencias
-                .GroupBy(x => new
-                {
-                    x.DiaSemana,
-                    Hora = (x.HoraSalida ?? "").Trim()
-                })
-                .Any(g => g.Count() > 1);
-
-            if (duplicadas)
-            {
-                ModelState.AddModelError(
-                    "Frecuencias",
-                    "No puede registrar dos horarios con el mismo día y hora de salida.");
-            }
-
-            if (rutaActiva && !frecuencias.Any(x => x.Activa))
-            {
-                ModelState.AddModelError(
-                    "Frecuencias",
-                    "Una ruta activa debe tener al menos un horario activo.");
-            }
+            ReglasRutas.ValidarFrecuencias(frecuencias, rutaActiva, ModelState);
         }
 
         // =========================================================

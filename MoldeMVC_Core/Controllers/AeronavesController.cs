@@ -1,3 +1,4 @@
+using MoldeMVC_Core.Utilitarios.ReglasNegocio;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -57,32 +58,7 @@ namespace MoldeMVC_Core.Controllers
         //*************** VALIDACIONES BÁSICAS ********************
         private void ValidarAeronave(Aeronave modelo)
         {
-            modelo.Matricula =
-                (modelo.Matricula ?? "").Trim().ToUpperInvariant();
-
-            modelo.Estado =
-                (modelo.Estado ?? "").Trim();
-
-            if (string.IsNullOrWhiteSpace(modelo.Matricula))
-            {
-                ModelState.AddModelError(
-                    nameof(Aeronave.Matricula),
-                    "Ingrese la matrícula de la aeronave.");
-            }
-
-            if (string.IsNullOrWhiteSpace(modelo.Estado))
-            {
-                ModelState.AddModelError(
-                    nameof(Aeronave.Estado),
-                    "Ingrese el estado de la aeronave.");
-            }
-
-            if (modelo.IdSql <= 0)
-            {
-                ModelState.AddModelError(
-                    nameof(Aeronave.IdSql),
-                    "El ID SQL debe ser mayor que cero.");
-            }
+            ReglasAeronaves.ValidarAeronave(modelo, ModelState);
         }
 
         //*************** LISTAR Y BUSCAR *************************

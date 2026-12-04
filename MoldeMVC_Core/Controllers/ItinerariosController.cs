@@ -1,3 +1,4 @@
+using MoldeMVC_Core.Utilitarios.ReglasNegocio;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -86,26 +87,7 @@ namespace MoldeMVC_Core.Controllers
             out DateTime salida,
             out DateTime llegada)
         {
-            salida = DateTime.MinValue;
-            llegada = DateTime.MinValue;
-
-            if (vuelo.Frecuencia == null
-                || !TimeSpan.TryParse(vuelo.Frecuencia.HoraSalida,
-                    CultureInfo.InvariantCulture, out var horaSalida)
-                || !TimeSpan.TryParse(vuelo.Frecuencia.HoraLlegada,
-                    CultureInfo.InvariantCulture, out var horaLlegada))
-            {
-                return false;
-            }
-
-            salida = vuelo.FechaOperacion.Date.Add(horaSalida);
-            llegada = vuelo.FechaOperacion.Date.Add(horaLlegada);
-
-            // Llegada después de medianoche.
-            if (llegada <= salida)
-                llegada = llegada.AddDays(1);
-
-            return true;
+            return ReglasItinerarios.ObtenerIntervalo(vuelo, out salida, out llegada);
         }
 
         // Valida los vuelos elegidos y los devuelve en el orden de los tramos.
@@ -243,11 +225,7 @@ namespace MoldeMVC_Core.Controllers
         // "Quito – Manta – Quito · 12/10/2026".
         private static string GenerarNombre(List<Vuelo> vuelos)
         {
-            var ciudades = new List<string> { vuelos[0].Ruta.Origen.Localidad };
-            ciudades.AddRange(vuelos.Select(v => v.Ruta.Destino.Localidad));
-
-            return string.Join(" – ", ciudades)
-                + " · " + vuelos[0].FechaOperacion.ToString("dd/MM/yyyy");
+            return ReglasItinerarios.GenerarNombre(vuelos);
         }
 
         // Referencia comercial "IT-yyyyMMdd" según la fecha del primer tramo.
