@@ -303,29 +303,16 @@ namespace MoldeMVC_Core.Controllers
                     && x.Aeronave.AeronaveId == modelo.Aeronave.AeronaveId)
                 .ToListAsync();
 
-            foreach (var existente in vuelosConAeronave)
+            // La continuidad geográfica y los 60 minutos se validan solo
+            // contra los vuelos vecinos cronológicos, no todo el historial.
+            var otrosVuelos = vuelosConAeronave.Where(v =>
+                !vueloActualId.HasValue || v.Id != vueloActualId.Value);
+
+            if (ReglasVuelos.ConflictoConVuelosVecinos(
+                modelo, otrosVuelos, out var motivo))
             {
-                if (vueloActualId.HasValue && existente.Id == vueloActualId.Value)
-                    continue;
-
-                if (existente.Frecuencia == null)
-                    continue;
-
-                if (!ObtenerIntervalo(
-                    existente.FechaOperacion,
-                    existente.Frecuencia.HoraSalida,
-                    existente.Frecuencia.HoraLlegada,
-                    out var inicioExistente,
-                    out var finExistente))
-                {
-                    continue;
-                }
-
-                if (ReglasVuelos.ConflictoOperacional(modelo, existente, out var motivo))
-                {
-                    ModelState.AddModelError("aeronaveId", motivo);
-                    return true;
-                }
+                ModelState.AddModelError("aeronaveId", motivo);
+                return true;
             }
 
             return false;
