@@ -321,8 +321,11 @@ namespace MoldeMVC_Core.Controllers
                     continue;
                 }
 
-                if (inicioNuevo < finExistente && inicioExistente < finNuevo)
+                if (ReglasVuelos.ConflictoOperacional(modelo, existente, out var motivo))
+                {
+                    ModelState.AddModelError("aeronaveId", motivo);
                     return true;
+                }
             }
 
             return false;
@@ -415,9 +418,7 @@ namespace MoldeMVC_Core.Controllers
             if (ModelState.IsValid
                 && await AeronaveTieneCruceHorarioAsync(modelo))
             {
-                ModelState.AddModelError(
-                    "aeronaveId",
-                    "La aeronave ya tiene otro vuelo en un horario que se cruza con el seleccionado.");
+                // El método ya añadió el detalle del conflicto operacional.
             }
 
             if (!ModelState.IsValid)
@@ -513,9 +514,7 @@ namespace MoldeMVC_Core.Controllers
             if (ModelState.IsValid
                 && await AeronaveTieneCruceHorarioAsync(modelo, objectId))
             {
-                ModelState.AddModelError(
-                    "aeronaveId",
-                    "La aeronave ya tiene otro vuelo en un horario que se cruza con el seleccionado.");
+                // El método ya añadió el detalle del conflicto operacional.
             }
 
             if (!ModelState.IsValid)

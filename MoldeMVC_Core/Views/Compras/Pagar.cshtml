@@ -50,6 +50,12 @@
                 <div class="av-card-body">
                     <partial name="_ItemsReserva" model="asignaciones" />
 
+                    <div class="small text-muted mb-2">
+                        <div>Subtotal: $ @(((double?)ViewBag.Subtotal ?? 0).ToString("N2"))</div>
+                        <div>Descuento (5 % con 3 o más pasajeros): -$ @(((double?)ViewBag.Descuento ?? 0).ToString("N2"))</div>
+                        <div>Cargo académico simulado (15 %): $ @(((double?)ViewBag.Cargo ?? 0).ToString("N2"))</div>
+                        <div>Este cargo no es IVA ni impuesto legal.</div>
+                    </div>
                     <div class="compra-total">
                         <span>Total a pagar</span>
                         <strong>$ @total.ToString("N2") USD</strong>

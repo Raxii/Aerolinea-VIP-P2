@@ -430,7 +430,9 @@ namespace MoldeMVC_Core.Controllers
                     horaLlegada = HoraCorta(vuelo.Frecuencia?.HoraLlegada),
                     matricula = vuelo.Aeronave?.Matricula ?? aeronave.Matricula,
                     modelo = vuelo.Aeronave?.Modelo ?? aeronave.Modelo.Nombre,
-                    tarifa = vuelo.Ruta?.TarifaReferencial ?? 0
+                    tarifa = ReglasCompras.TarifaAcademica(
+                        vuelo.Ruta?.Origen?.CodigoIATA, vuelo.Ruta?.Destino?.CodigoIATA,
+                        vuelo.Ruta?.TarifaReferencial ?? 0)
                 },
                 asientos
             });
@@ -673,7 +675,9 @@ namespace MoldeMVC_Core.Controllers
                         PasajeroId = pasajerosResueltos[i].Id,
                         VueloId = vuelo.Id,
                         NumeroAsiento = asientosSeleccionados[i],
-                        ImporteTramo = vuelo.Ruta.TarifaReferencial,
+                        ImporteTramo = ReglasCompras.TarifaAcademica(
+                            vuelo.Ruta.Origen?.CodigoIATA, vuelo.Ruta.Destino?.CodigoIATA,
+                            vuelo.Ruta.TarifaReferencial),
                         Estado = "PENDIENTE",
                         FechaAsignacion = DateTime.UtcNow,
                         CheckIn = null

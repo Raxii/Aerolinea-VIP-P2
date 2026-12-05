@@ -60,11 +60,23 @@
 
             <partial name="_ItemsReserva" model="asignaciones" />
 
+            @{
+                var desglose = MoldeMVC_Core.Utilitarios.ReglasNegocio.ReglasCompras.CalcularImportes(asignaciones);
+            }
+            <div class="small text-muted mb-2">
+                <div>Subtotal: $ @desglose.Subtotal.ToString("N2")</div>
+                <div>Descuento académico (5 % cuando corresponda): -$ @desglose.Descuento.ToString("N2")</div>
+                <div>Cargo de demostración (15 %, no es IVA): $ @desglose.Cargo.ToString("N2")</div>
+            </div>
             <div class="compra-total">
                 <span>Total</span>
                 <strong>$ @Model.Importe.ToString("N2") @Model.Moneda</strong>
             </div>
 
+            <p class="alert alert-warning small">
+                DOCUMENTO ACADÉMICO SIMULADO. No es factura tributaria autorizada,
+                no constituye comprobante del SRI y no representa un cobro real.
+            </p>
             <p class="comprobante-leyenda">
                 @(emisor?.LeyendaComprobante ?? "Comprobante académico de una operación simulada. No constituye factura tributaria.")
             </p>
