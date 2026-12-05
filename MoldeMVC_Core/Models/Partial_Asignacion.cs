@@ -26,9 +26,11 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Vuelo")]
         public ObjectId VueloId { get; set; }
 
+        [Range(1, 7, ErrorMessage = "El asiento debe estar entre 1 y 7.")]
         [Display(Name = "Número de asiento")]
         public int NumeroAsiento { get; set; }
 
+        [Range(0.0, 1000000000.0, ErrorMessage = "El importe del tramo no puede ser negativo.")]
         [Display(Name = "Importe del tramo")]
         public double ImporteTramo { get; set; }
 

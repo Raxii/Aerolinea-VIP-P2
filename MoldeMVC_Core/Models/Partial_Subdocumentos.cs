@@ -14,10 +14,12 @@ namespace MoldeMVC_Core.Models
         public int IdSql { get; set; }
 
         [Required(ErrorMessage = "Ingrese el fabricante.")]
+        [StringLength(100, ErrorMessage = "El fabricante no puede superar los 100 caracteres.")]
         [Display(Name = "Fabricante")]
         public string Fabricante { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Ingrese el nombre del modelo.")]
+        [StringLength(100, ErrorMessage = "El modelo no puede superar los 100 caracteres.")]
         [Display(Name = "Modelo")]
         public string Nombre { get; set; } = string.Empty;
 
@@ -38,9 +40,11 @@ namespace MoldeMVC_Core.Models
         public int NumeroAsiento { get; set; }
 
         [Required(ErrorMessage = "Ingrese el código del asiento.")]
+        [StringLength(10, ErrorMessage = "El código de asiento no puede superar los 10 caracteres.")]
         [Display(Name = "Código")]
         public string Codigo { get; set; } = string.Empty;
 
+        [Range(1, 4, ErrorMessage = "La fila debe estar entre 1 y 4.")]
         [Display(Name = "Fila")]
         public int Fila { get; set; }
 

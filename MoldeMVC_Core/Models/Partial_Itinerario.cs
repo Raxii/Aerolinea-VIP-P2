@@ -25,6 +25,7 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Referencia")]
         public string Referencia { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "El nombre del itinerario es obligatorio.")]
         [StringLength(150, ErrorMessage = "El nombre no puede superar los 150 caracteres.")]
         [Display(Name = "Nombre del itinerario")]
         public string Nombre { get; set; } = string.Empty;

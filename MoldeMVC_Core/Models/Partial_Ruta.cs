@@ -29,6 +29,7 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Destino")]
         public AeropuertoEmbebido Destino { get; set; } = new();
 
+        [Range(0.01, 1000000000.0, ErrorMessage = "La tarifa debe ser mayor que cero.")]
         [Display(Name = "Tarifa referencial")]
         public double TarifaReferencial { get; set; }
 

@@ -23,12 +23,15 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Fecha de compra")]
         public DateTime FechaCompra { get; set; }
 
+        [Range(0.0, 1000000000.0, ErrorMessage = "El importe no puede ser negativo.")]
         [Display(Name = "Importe")]
         public double Importe { get; set; }
 
+        [StringLength(10, ErrorMessage = "La moneda no puede superar los 10 caracteres.")]
         [Display(Name = "Moneda")]
         public string Moneda { get; set; } = string.Empty;
 
+        [StringLength(40, ErrorMessage = "El estado no puede superar los 40 caracteres.")]
         [Display(Name = "Estado")]
         public string Estado { get; set; } = string.Empty;
 

@@ -16,9 +16,11 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Código de registro")]
         public int IdSql { get; set; }
 
+        [DataType(DataType.Date)]
         [Display(Name = "Fecha de operación")]
         public DateTime FechaOperacion { get; set; }
 
+        [StringLength(40, ErrorMessage = "El estado no puede superar los 40 caracteres.")]
         [Display(Name = "Estado")]
         public string Estado { get; set; } = string.Empty;
 
