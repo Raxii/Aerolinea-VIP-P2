@@ -126,6 +126,14 @@
                 <button type="submit" class="av-btn-danger">Anular compra</button>
             </form>
         }
+        @if (User.IsInRole("Administrador") && Model.Estado == "PAGADA")
+        {
+            <form asp-action="CancelarPagada" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('¿Confirmar cancelación administrativa y reintegro SIMULADO según la política?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="av-btn-danger">Cancelar compra pagada (simulación)</button>
+            </form>
+        }
         <a asp-controller="Reservas" asp-action="Details" asp-route-id="@reserva?.Id" class="av-btn-light text-decoration-none">Ver reserva</a>
         <a asp-action="Index" class="av-btn-light text-decoration-none">Volver a compras</a>
     </div>

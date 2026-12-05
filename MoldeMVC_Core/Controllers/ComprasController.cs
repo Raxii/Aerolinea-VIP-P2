@@ -213,7 +213,11 @@ namespace MoldeMVC_Core.Controllers
 
             ViewBag.Reserva = reserva;
             ViewBag.CompraPendiente = compraPendiente;
-            ViewBag.Total = Math.Round(asignaciones.Sum(a => a.ImporteTramo), 2);
+            var importes = ReglasCompras.CalcularImportes(asignaciones);
+            ViewBag.Subtotal = importes.Subtotal;
+            ViewBag.Descuento = importes.Descuento;
+            ViewBag.Cargo = importes.Cargo;
+            ViewBag.Total = importes.Total;
             ViewBag.ClaveIdempotencia = compraPendiente?.ClaveIdempotencia
                 ?? claveIdempotencia
                 ?? Guid.NewGuid().ToString();
@@ -522,7 +526,7 @@ namespace MoldeMVC_Core.Controllers
                 // El importe nunca se recibe del formulario:
                 // se recalcula con las asignaciones pendientes de la reserva.
                 var asignaciones = await AsignacionesPendientesAsync(reserva.Id);
-                double total = Math.Round(asignaciones.Sum(a => a.ImporteTramo), 2);
+                double total = ReglasCompras.CalcularImportes(asignaciones).Total;
 
                 if (asignaciones.Count == 0 || total <= 0)
                 {
@@ -850,6 +854,87 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // Etiqueta amigable para el tipo de comprobante.
+        // DP-08: cancelación de compra PAGADA solo por Administrador.
+        // No ejecuta reembolso bancario: registra el resultado simulado en pagos embebidos.
+        [Authorize(Roles = "Administrador")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelarPagada(string id)
+        {
+            if (!ObjectId.TryParse(id, out var compraId))
+                return NotFound();
+
+            await PagoGate.WaitAsync();
+            try
+            {
+                var compra = await _context.Compras.Find(c => c.Id == compraId)
+                    .FirstOrDefaultAsync();
+                if (compra == null) return NotFound();
+                if (compra.Estado != EstadoPagada)
+                {
+                    TempData["Error"] = "Solo se puede cancelar una compra pagada.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                var reserva = await ObtenerReservaAsync(compra.ReservaId);
+                if (reserva == null) return NotFound();
+                var asignaciones = await _context.Asignaciones
+                    .Find(a => a.ReservaId == reserva.Id).ToListAsync();
+                if (asignaciones.Count == 0 || asignaciones.Any(a =>
+                    a.CheckIn != null && a.CheckIn.Estado == "COMPLETADO"))
+                {
+                    TempData["Error"] = "No se cancela una compra con check-in completado.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                var idsVuelos = asignaciones.Select(a => a.VueloId).Distinct().ToList();
+                var vuelos = await _context.Vuelos
+                    .Find(Builders<Vuelo>.Filter.In(v => v.Id, idsVuelos)).ToListAsync();
+                var salidas = vuelos.Select(ReglasReservas.ObtenerSalidaLocal).ToList();
+                var ahora = ReglasReservas.AhoraEcuador();
+                if (vuelos.Count != idsVuelos.Count || salidas.Any(s => !s.HasValue || s.Value <= ahora))
+                {
+                    TempData["Error"] = "El vuelo ya salió o no es posible validar su horario.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                var reintegro = ReglasCompras.ReintegroSimulado(
+                    compra.Importe, salidas.Min(s => s!.Value), ahora);
+
+                // Se cambia primero la compra con condición de estado, para evitar doble cancelación.
+                var cambio = await _context.Compras.UpdateOneAsync(
+                    c => c.Id == compraId && c.Estado == EstadoPagada,
+                    Builders<Compra>.Update.Set(c => c.Estado, EstadoAnulada));
+                if (cambio.ModifiedCount != 1)
+                {
+                    TempData["Error"] = "La compra ya cambió de estado.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+                // Conserva el historial original; el estado del pago registra la simulación.
+                foreach (var pago in compra.Pagos.Where(x => x.Estado == PagoAprobado))
+                {
+                    pago.Estado = "REEMBOLSO_SIMULADO";
+                    pago.MensajeResultado = $"Reintegro académico simulado: USD {reintegro:N2}; sin transferencia real.";
+                }
+                foreach (var comprobante in compra.Comprobantes.Where(x => x.Estado == ComprobanteEmitido))
+                    comprobante.Estado = ComprobanteAnulado;
+                compra.Estado = EstadoAnulada;
+                await _context.Compras.ReplaceOneAsync(c => c.Id == compraId, compra);
+                await _context.Reservas.UpdateOneAsync(
+                    r => r.Id == reserva.Id && r.Estado == EstadoConfirmada,
+                    Builders<Reserva>.Update.Set(r => r.Estado, "CANCELADA"));
+                await _context.Asignaciones.UpdateManyAsync(
+                    a => a.ReservaId == reserva.Id && a.Estado == EstadoConfirmada,
+                    Builders<Asignacion>.Update.Set(a => a.Estado, "CANCELADA"));
+
+                TempData["Mensaje"] = $"Compra cancelada. Reintegro SIMULADO: USD {reintegro:N2}. No se realizó transferencia bancaria.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            catch (MongoException)
+            {
+                TempData["Error"] = "No se completó la cancelación. Verifica los estados en MongoDB antes de reintentar.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            finally { PagoGate.Release(); }
+        }
+
         public static string NombreTipoComprobante(string? tipo) => tipo switch
         {
             TipoConfirmacion => "Confirmación de la operación",
