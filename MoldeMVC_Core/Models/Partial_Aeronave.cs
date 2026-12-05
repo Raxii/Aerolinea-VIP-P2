@@ -60,10 +60,12 @@ namespace MoldeMVC_Core.Models
         public int IdSql { get; set; }
 
         [Required(ErrorMessage = "Ingrese la matrícula.")]
+        [StringLength(30, ErrorMessage = "La matrícula no puede superar los 30 caracteres.")]
         [Display(Name = "Matrícula")]
         public string Matricula { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Ingrese el estado.")]
+        [StringLength(30, ErrorMessage = "El estado no puede superar los 30 caracteres.")]
         [Display(Name = "Estado")]
         public string Estado { get; set; } = string.Empty;
 
