@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace MoldeMVC_Core.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Superusuario,Administrador")]
     public class AeronavesController : Controller
     {
         private readonly MongoDbContext _context;
