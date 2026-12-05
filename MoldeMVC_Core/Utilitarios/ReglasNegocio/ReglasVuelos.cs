@@ -95,6 +95,65 @@ namespace MoldeMVC_Core.Utilitarios.ReglasNegocio
             return motivo.Length > 0;
         }
 
+        // DP-03: los conflictos de solapamiento se evalúan contra todos;
+        // la continuidad y el tiempo de preparación, únicamente contra
+        // el vuelo anterior y el siguiente en orden cronológico.
+        public static bool ConflictoConVuelosVecinos(
+            Vuelo nuevo, IEnumerable<Vuelo> vuelos, out string motivo)
+        {
+            motivo = string.Empty;
+            if (!ObtenerIntervalo(nuevo.FechaOperacion,
+                nuevo.Frecuencia?.HoraSalida, nuevo.Frecuencia?.HoraLlegada,
+                out var inicioNuevo, out var finNuevo))
+            {
+                motivo = "La frecuencia del vuelo tiene un horario no válido.";
+                return true;
+            }
+
+            Vuelo? anterior = null;
+            Vuelo? siguiente = null;
+            var finAnterior = DateTime.MinValue;
+            var inicioSiguiente = DateTime.MaxValue;
+
+            foreach (var vuelo in vuelos)
+            {
+                if (!ObtenerIntervalo(vuelo.FechaOperacion,
+                    vuelo.Frecuencia?.HoraSalida, vuelo.Frecuencia?.HoraLlegada,
+                    out var inicio, out var fin))
+                    continue;
+
+                // Un choque real de horarios siempre invalida la operación.
+                if (inicio < finNuevo && inicioNuevo < fin)
+                {
+                    motivo = "La aeronave tiene vuelos superpuestos.";
+                    return true;
+                }
+
+                if (fin <= inicioNuevo && fin > finAnterior)
+                {
+                    anterior = vuelo;
+                    finAnterior = fin;
+                }
+
+                if (inicio >= finNuevo && inicio < inicioSiguiente)
+                {
+                    siguiente = vuelo;
+                    inicioSiguiente = inicio;
+                }
+            }
+
+            if (anterior != null &&
+                ConflictoOperacional(nuevo, anterior, out motivo))
+                return true;
+
+            if (siguiente != null &&
+                ConflictoOperacional(nuevo, siguiente, out motivo))
+                return true;
+
+            motivo = string.Empty;
+            return false;
+        }
+
         public static void ValidarVuelo(Vuelo modelo, IEnumerable<string> estadosPermitidos, ModelStateDictionary errores)
         {
             if (modelo.FechaOperacion == DateTime.MinValue)
