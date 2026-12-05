@@ -36,7 +36,18 @@ namespace MoldeMVC_Core.Models
                 string.IsNullOrWhiteSpace(a.Ubicacion)))
                 return false;
 
-            // No permitir números repetidos
+            // DP-11: plano específico Phenom 300E: no existe 1I.
+            // Aceptar solo los siete códigos académicos previstos para una cabina de siete plazas.
+            if (Modelo.CapacidadAsientos == 7)
+            {
+                string[] codigos = { "1D", "2D", "2I", "3D", "3I", "4D", "4I" };
+                if (Asientos.Count != 7 ||
+                    !Asientos.Select(a => a.Codigo.Trim().ToUpperInvariant())
+                        .OrderBy(c => c).SequenceEqual(codigos.OrderBy(c => c)))
+                    return false;
+            }
+
+
             if (Asientos.Select(a => a.NumeroAsiento)
                 .Distinct().Count() != Asientos.Count)
                 return false;

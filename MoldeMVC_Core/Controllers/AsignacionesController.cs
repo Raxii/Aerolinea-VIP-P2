@@ -1,4 +1,4 @@
-
+using MoldeMVC_Core.Utilitarios.ReglasNegocio;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -200,8 +200,9 @@ namespace MoldeMVC_Core.Controllers
 
                     // La tarifa se obtiene del vuelo.
                     // No se acepta un importe enviado libremente por el formulario.
-                    modelo.ImporteTramo =
-                        vuelo.Ruta.TarifaReferencial;
+                    modelo.ImporteTramo = ReglasCompras.TarifaAcademica(
+                        vuelo.Ruta.Origen?.CodigoIATA, vuelo.Ruta.Destino?.CodigoIATA,
+                        vuelo.Ruta.TarifaReferencial);
                 }
             }
 

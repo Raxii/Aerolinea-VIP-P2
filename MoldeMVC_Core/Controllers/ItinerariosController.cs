@@ -199,6 +199,9 @@ namespace MoldeMVC_Core.Controllers
                 }
             }
 
+            if (!ReglasItinerarios.ValidarGalapagos(vuelosOrdenados, out var motivoGalapagos))
+                ModelState.AddModelError("vuelosTramos", motivoGalapagos);
+
             return vuelosOrdenados;
         }
 
