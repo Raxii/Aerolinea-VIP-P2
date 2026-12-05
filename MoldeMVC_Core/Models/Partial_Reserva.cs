@@ -16,6 +16,7 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Código de registro")]
         public int IdSql { get; set; }
 
+        [StringLength(80, ErrorMessage = "El código de reserva no puede superar los 80 caracteres.")]
         [Display(Name = "Código de reserva")]
         public string? CodigoReserva { get; set; }
 
@@ -28,6 +29,7 @@ namespace MoldeMVC_Core.Models
         [Display(Name = "Fecha de expiración")]
         public DateTime? FechaExpiracion { get; set; }
 
+        [StringLength(40, ErrorMessage = "El estado no puede superar los 40 caracteres.")]
         [Display(Name = "Estado")]
         public string Estado { get; set; } = string.Empty;
 
